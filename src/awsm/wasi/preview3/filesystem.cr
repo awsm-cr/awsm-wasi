@@ -46,33 +46,29 @@ module Awsm::WASI::Preview3
 
       # `read-via-stream(offset: filesize) -> tuple<stream<u8>, future<result<_, error-code>>>`
       def read_via_stream(offset : UInt64 = 0_u64) : {Component::AsyncRuntime::AsyncStream(UInt8), Component::AsyncRuntime::AsyncFuture(Awsm::WASI::Result(Nil, Awsm::WASI::Errno))}
-        stream = Component::AsyncRuntime::AsyncStream(UInt8).new(4096)
         done = Component::AsyncRuntime::AsyncFuture(Awsm::WASI::Result(Nil, Awsm::WASI::Errno)).new
 
-        spawn do
-          begin
-            if @is_directory
-              stream.close_writable
-              done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::IsDir))
-            else
-              data = @vfs.provider.read(@path).to_slice
-              if offset < data.size
-                slice = data[offset.to_i32..]
-                slice.each { |b| break unless stream.write(b) }
-              end
-              stream.close_writable
-              done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).ok(nil))
-            end
-          rescue File::NotFoundError
-            stream.close_writable
-            done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::NoEnt))
-          rescue
-            stream.close_writable
-            done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::Io))
-          end
+        if @is_directory
+          stream = Component::AsyncRuntime::AsyncStream(UInt8).from_bytes(Bytes.empty)
+          done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::IsDir))
+          return {stream, done}
         end
 
-        {stream, done}
+        begin
+          data = @vfs.provider.read(@path).to_slice
+          slice = offset < data.size ? data[offset.to_i32..] : Bytes.empty
+          stream = Component::AsyncRuntime::AsyncStream(UInt8).from_bytes(slice)
+          done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).ok(nil))
+          {stream, done}
+        rescue File::NotFoundError
+          stream = Component::AsyncRuntime::AsyncStream(UInt8).from_bytes(Bytes.empty)
+          done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::NoEnt))
+          {stream, done}
+        rescue
+          stream = Component::AsyncRuntime::AsyncStream(UInt8).from_bytes(Bytes.empty)
+          done.resolve(Awsm::WASI::Result(Nil, Awsm::WASI::Errno).err(Awsm::WASI::Errno::Io))
+          {stream, done}
+        end
       end
 
       # `async func write-via-stream(data: stream<u8>, offset: filesize) -> result<_, error-code>`
