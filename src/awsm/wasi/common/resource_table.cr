@@ -33,14 +33,14 @@ module Awsm::WASI
     # Acquires an exclusive write lock on the resource table and yields to the block.
     #
     # Returns the value returned by the block.
-    def with_lock(&block)
+    private def with_lock(&block)
       @lock.write { yield }
     end
 
     # Acquires a shared read lock on the resource table and yields to the block.
     #
     # Returns the value returned by the block.
-    def with_read_lock(&block)
+    private def with_read_lock(&block)
       @lock.read { yield }
     end
 
