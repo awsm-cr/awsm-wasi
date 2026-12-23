@@ -1,3 +1,5 @@
+require "sync/rw_lock"
+
 module Awsm::WASI
   # Resource table for managing WASI resources
   #
@@ -32,18 +34,15 @@ module Awsm::WASI
   class ResourceTable(T)
     @next_handle : UInt32
     @resources : Hash(UInt32, T)
+    @lock : Sync::RWLock
 
-    {% if flag?(:mt) %}
-      @mutex : Mutex
+    def with_lock(&block)
+      @lock.write { yield }
+    end
 
-      def with_lock(&block)
-        @mutex.synchronize { yield }
-      end
-    {% else %}
-      def with_lock(&block)
-        yield
-      end
-    {% end %}
+    def with_read_lock(&block)
+      @lock.read { yield }
+    end
 
     # Create a new resource table
     #
@@ -51,10 +50,7 @@ module Awsm::WASI
     def initialize
       @next_handle = 1_u32 # Start at 1, 0 is reserved/invalid
       @resources = {} of UInt32 => T
-
-      {% if flag?(:mt) %}
-        @mutex = Mutex.new
-      {% end %}
+      @lock = Sync::RWLock.new
     end
 
     # Add a resource to the table and return its handle
