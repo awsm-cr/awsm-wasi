@@ -1,0 +1,27 @@
+name: awsm-wasi
+version: 0.1.0
+
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+crystal: '>= 1.18.2'
+
+dependencies:
+  awsm-runtime:
+    github: awsm-cr/awsm-runtime
+  awsm-component-runtime:
+    github: awsm-cr/awsm-component-runtime
+  vfs:
+    path: ../vfs
+  vsock:
+    path: ../vsock
+
+development_dependencies:
+  awsm-wasm:
+    github: awsm-cr/awsm-wasm
+  awsm-wat:
+    github: awsm-cr/awsm-wat
+  awsm-wit:
+    github: awsm-cr/awsm-wit
+
+license: MIT
