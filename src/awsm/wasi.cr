@@ -29,7 +29,7 @@
 # ## Usage
 #
 # ```
-# # Create a WASI context with default settings
+# # Create a WASI Preview 1 context with default settings
 # ctx = Awsm::WASI::Preview1::Context.build
 #   .default_cli
 #   .local_fs
@@ -70,13 +70,29 @@ require "./wasi/preview2/context"
 # WASI Preview 3 (0.3.0) - Fiber-native async component model interfaces
 require "./wasi/preview3/context"
 
-# The main WASI module providing system interfaces for WebAssembly
+# The main WASI (WebAssembly System Interface) module.
+#
+# Aggregates shared types alongside the Preview 1 (`wasi_snapshot_preview1`),
+# Preview 2 (`wasi:*@0.2.0`), and Preview 3 (`wasi:*@0.3.0`) implementations.
+#
+# ```
+# ctx = Awsm::WASI::Preview2::Context.build
+#   .args(["app"])
+#   .memory_fs
+#   .build
+# ```
 module Awsm::WASI
-  # WASI version identifier
+  # WASI specification version identifier.
   #
-  # Determines which WASI specification to use:
-  # - `Preview1`: Function-level imports (stable, widely supported)
-  # - `Preview2`: Component model interfaces (next-generation, evolving)
+  # Determines which WASI specification to target:
+  # - `Preview1`: `wasi_snapshot_preview1` function-level imports (stable, widely supported)
+  # - `Preview2`: WASI 0.2.0 component model interfaces (`wasi:*@0.2.0`)
+  # - `Preview3`: WASI 0.3.0 fiber-native async component model interfaces (`wasi:*@0.3.0`)
+  #
+  # ```
+  # version = Awsm::WASI::Version::Preview2
+  # version.preview2? # => true
+  # ```
   enum Version
     Preview1 # wasi_snapshot_preview1 - function-level imports
     Preview2 # WASI 0.2.0 - component model interfaces

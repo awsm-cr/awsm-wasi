@@ -1,13 +1,26 @@
 require "vsock"
 
+# WASI Preview 3 (`wasi:*@0.3.0`) fiber-native async component model implementation.
 module Awsm::WASI::Preview3
   # WASI 0.3 Sockets interfaces:
   # - `wasi:sockets/types@0.3.0` (`tcp-socket`, `udp-socket` with native `stream<u8>` & `async func`)
   # - `wasi:sockets/ip-name-lookup@0.3.0`
   #
-  # Fully virtualized through `VSock` (`VSock.memory` for hermetic in-memory testing/containment
-  # or `VSock.system` for host networking).
+  # Fully virtualized through `VSock` (`VSock::TCP.memory` for hermetic in-memory testing/containment
+  # or `VSock::TCP.system` for host networking).
+  #
+  # ```
+  # net = VSock::TCP.memory
+  # server = Awsm::WASI::Preview3::Sockets::TcpSocket.new(net)
+  # accepted = server.listen("127.0.0.1", 8080).unwrap
+  # ```
   module Sockets
+    # Socket error codes (`wasi:sockets/types@0.3.0#error-code`).
+    #
+    # ```
+    # err = Awsm::WASI::Preview3::Sockets::ErrorCode::ConnectionRefused
+    # err.connection_refused? # => true
+    # ```
     enum ErrorCode : UInt8
       Unknown                =  0
       AccessDenied           =  1
@@ -25,12 +38,26 @@ module Awsm::WASI::Preview3
       DatagramTooMessageSize = 13
     end
 
-    # WASI 0.3 `tcp-socket` resource backed by `VSock::TCP`
+    # WASI 0.3 `tcp-socket` resource (`wasi:sockets/types@0.3.0#tcp-socket`)
+    # backed by `VSock::TCP`.
+    #
+    # Supports fiber-native async `connect`, `listen` (returning `AsyncStream(TcpSocket)`),
+    # `send(AsyncStream(UInt8))`, and `receive` (returning `{AsyncStream(UInt8), AsyncFuture}`).
+    #
+    # ```
+    # net = VSock::TCP.memory
+    # client = Awsm::WASI::Preview3::Sockets::TcpSocket.new(net)
+    # client.close
+    # ```
     class TcpSocket
       @network : VSock::TCP::Network
       @socket : VSock::TCP::Socket? = nil
       @server : VSock::TCP::Server? = nil
 
+      # Creates a new WASI 0.3 `TcpSocket` bound to `network`.
+      #
+      # - `network`: Backing `VSock::TCP::Network`.
+      # - `socket`: Optional already-connected `VSock::TCP::Socket` (used for accepted clients).
       def initialize(@network : VSock::TCP::Network, @socket : VSock::TCP::Socket? = nil)
       end
 
@@ -114,6 +141,7 @@ module Awsm::WASI::Preview3
         {stream, done}
       end
 
+      # Closes the underlying client socket and/or listening server socket, if open.
       def close : Nil
         @socket.try(&.close)
         @server.try(&.close)

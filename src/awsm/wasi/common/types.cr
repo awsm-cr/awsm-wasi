@@ -1,46 +1,36 @@
-# Common types shared between WASI Preview 1 and Preview 2
+# Common types shared across WASI Preview 1, Preview 2, and Preview 3.
 #
-# These types provide a consistent interface across different WASI versions,
-# enabling code reuse and simplifying migration between versions.
+# Provides `StreamError` and the generic `Result(T, E)` type used by host
+# implementations of `wasi:io/streams@0.2.0` and WASI 0.3 async interfaces.
+#
+# ```
+# res = Awsm::WASI::Result(Int32, Awsm::WASI::StreamError).ok(42)
+# res.unwrap # => 42
+# ```
 module Awsm::WASI
-  # Stream error enumeration
+  # Stream error enumeration for `wasi:io/streams@0.2.0` and Preview 1 streams.
   #
-  # Represents errors that can occur during I/O stream operations.
-  # Shared between Preview 1 and Preview 2 implementations.
-  #
-  # ## Values
+  # Represents errors that can occur during I/O stream operations:
   # - `LastOperationFailed`: The last I/O operation failed (e.g., network error, disk full)
   # - `Closed`: The stream has been closed and cannot be used
+  #
+  # ```
+  # err = Awsm::WASI::StreamError::Closed
+  # err.closed? # => true
+  # ```
   enum StreamError
     LastOperationFailed
     Closed
   end
 
-  # Result type for fallible operations
+  # Result type for fallible WASI operations.
   #
-  # A Rust-inspired result type that represents either success (`ok`) or failure (`err`).
-  # This provides a type-safe way to handle errors without exceptions.
-  #
-  # Shared between Preview 1 and Preview 2 implementations.
-  #
-  # ## Usage
+  # Represents either a success (`ok`) containing `T` or a failure (`err`)
+  # containing `E`, mirroring the WIT `result<T, E>` type across WASI 0.2 and 0.3.
   #
   # ```
-  # # Create a successful result
-  # result = WASI::Result(Int32, String).ok(42)
-  #
-  # # Create an error result
-  # result = WASI::Result(Int32, String).err("something went wrong")
-  #
-  # # Check result and unwrap
-  # if result.ok?
-  #   value = result.unwrap
-  # else
-  #   error = result.unwrap_err
-  # end
-  #
-  # # Transform values with map
-  # result.map { |x| x * 2 }
+  # result = Awsm::WASI::Result(Int32, String).ok(42)
+  # result.map { |x| x * 2 }.unwrap # => 84
   # ```
   struct Result(T, E)
     @tag : Symbol

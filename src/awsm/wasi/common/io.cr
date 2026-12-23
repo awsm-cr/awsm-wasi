@@ -1,15 +1,19 @@
 require "./types"
 require "./resource_table"
 
+# Shared WASI namespaces and common abstractions across Preview 1, 2, and 3.
+#
+# ```
+# input = Awsm::WASI::IO::InputStream.new(STDIN)
+# ```
 module Awsm::WASI
-  # WASI I/O streams interface
+  # WASI I/O streams interface.
   #
   # Provides input and output stream abstractions that wrap Crystal's `::IO` type
   # with WASI-specific error handling and semantics. These streams are fiber-aware
   # and automatically yield during blocking operations.
   #
-  # This implementation is shared between WASI Preview 1 and Preview 2, though
-  # Preview 2 adds additional resource management features.
+  # Shared across WASI Preview 1 (`fd_read`/`fd_write`) and Preview 2 (`wasi:io/streams@0.2.0`).
   #
   # ## Blocking vs Non-Blocking
   #
@@ -19,8 +23,8 @@ module Awsm::WASI
   # ## Usage
   #
   # ```
-  # input = WASI::IO::InputStream.new(STDIN)
-  # output = WASI::IO::OutputStream.new(STDOUT)
+  # input = Awsm::WASI::IO::InputStream.new(STDIN)
+  # output = Awsm::WASI::IO::OutputStream.new(STDOUT)
   #
   # # Read up to 1024 bytes
   # result = input.read(1024_u64)
@@ -33,17 +37,25 @@ module Awsm::WASI
   # output.flush
   # ```
   module IO
-    # Input stream resource for reading data
+    # Input stream resource for reading data.
     #
-    # Wraps a Crystal `::IO` object and provides WASI-compatible
-    # read operations with proper error handling.
+    # Wraps a Crystal `::IO` object and provides WASI-compatible read operations
+    # with `Result(Bytes, StreamError)` error handling. Maps to `wasi:io/streams@0.2.0`
+    # `input-stream` semantics and Preview 1 standard input streams.
+    #
+    # ```
+    # stream = Awsm::WASI::IO::InputStream.new(IO::Memory.new("hello"))
+    # data = stream.read(5_u64).unwrap
+    # ```
     class InputStream
       getter io : ::IO
 
-      # Create a new input stream wrapping a Crystal IO object
+      # Creates a new input stream wrapping the given Crystal `::IO` object.
+      #
+      # - `io`: Underlying readable `::IO` instance.
       #
       # ```
-      # stream = WASI::IO::InputStream.new(STDIN)
+      # stream = Awsm::WASI::IO::InputStream.new(STDIN)
       # ```
       def initialize(@io : ::IO)
       end
@@ -158,17 +170,26 @@ module Awsm::WASI
       end
     end
 
-    # Output stream resource for writing data
+    # Output stream resource for writing data.
     #
-    # Wraps a Crystal `::IO` object and provides WASI-compatible
-    # write operations with proper error handling.
+    # Wraps a Crystal `::IO` object and provides WASI-compatible write operations
+    # with `Result(UInt64, StreamError)` error handling. Maps to `wasi:io/streams@0.2.0`
+    # `output-stream` semantics and Preview 1 standard output/error streams.
+    #
+    # ```
+    # buf = IO::Memory.new
+    # stream = Awsm::WASI::IO::OutputStream.new(buf)
+    # stream.write("hello".to_slice)
+    # ```
     class OutputStream
       getter io : ::IO
 
-      # Create a new output stream wrapping a Crystal IO object
+      # Creates a new output stream wrapping the given Crystal `::IO` object.
+      #
+      # - `io`: Underlying writable `::IO` instance.
       #
       # ```
-      # stream = WASI::IO::OutputStream.new(STDOUT)
+      # stream = Awsm::WASI::IO::OutputStream.new(STDOUT)
       # ```
       def initialize(@io : ::IO)
       end

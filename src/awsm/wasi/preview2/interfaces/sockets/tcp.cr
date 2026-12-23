@@ -1,16 +1,35 @@
 require "vsock"
 require "./network"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
-  # wasi:sockets/tcp interface
+  # Implementation of `wasi:sockets/tcp@0.2.0`.
   #
-  # Provides TCP socket functionality for WASI components.
+  # Provides TCP socket creation, connection, I/O, and shutdown operations
+  # virtualized through `VSock::TCP::Network`.
+  #
+  # ```
+  # net = VSock::TCP.memory
+  # sock = Awsm::WASI::Preview2::Tcp.create_tcp_socket(net)
+  # ```
   module Tcp
-    # TCP socket resource
+    # WASI 0.2 `tcp-socket` resource (`wasi:sockets/tcp@0.2.0#tcp-socket`).
+    #
+    # Wraps a `VSock::TCP::Socket` with WASI `Result(..., Network::ErrorCode)`
+    # error handling.
+    #
+    # ```
+    # sock = Awsm::WASI::Preview2::Tcp.create_tcp_socket(VSock::TCP.memory)
+    # sock.close
+    # ```
     class TcpSocket
       @socket : VSock::TCP::Socket
       @network : VSock::TCP::Network
 
+      # Creates a new `TcpSocket` wrapping `socket` on `network`.
+      #
+      # - `socket`: Underlying `VSock::TCP::Socket`.
+      # - `network`: Owning `VSock::TCP::Network`.
       def initialize(@socket : VSock::TCP::Socket, @network : VSock::TCP::Network)
       end
 
@@ -114,7 +133,12 @@ module Awsm::WASI::Preview2
       end
     end
 
-    # Shutdown type
+    # Direction for `TcpSocket#shutdown` (`wasi:sockets/tcp@0.2.0#shutdown-type`).
+    #
+    # ```
+    # how = Awsm::WASI::Preview2::Tcp::ShutdownType::Both
+    # how.both? # => true
+    # ```
     enum ShutdownType
       Read
       Write

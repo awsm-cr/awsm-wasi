@@ -1,10 +1,21 @@
 # WASI Preview 2: wasi:random/random@0.2.0
 # Provides access to cryptographically secure random data
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
+    # WASI Preview 2 random interfaces (`wasi:random/*@0.2.0`).
     module Random
-      # Random interface for generating random bytes
+      # Implementation of `wasi:random/random@0.2.0` and `wasi:random/insecure@0.2.0`.
+      #
+      # Generates cryptographically secure random bytes/integers via `::Random::Secure`
+      # as well as fast non-cryptographic random data for simulations.
+      #
+      # ```
+      # token = Awsm::WASI::Preview2::Interfaces::Random::Random.get_random_bytes(16_u64)
+      # val = Awsm::WASI::Preview2::Interfaces::Random::Random.get_random_u64
+      # ```
       module Random
         # Get cryptographically secure random bytes
         # Returns a buffer filled with random data

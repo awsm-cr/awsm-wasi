@@ -6,19 +6,26 @@ require "../common/io"
 require "./cli"
 require "./filesystem"
 
-# WASI Preview 1 (snapshot1) implementation
+# WASI Preview 1 (`wasi_snapshot_preview1`) implementation.
 #
-# This module provides the stable WASI Preview 1 specification, also known as
-# `wasi_snapshot_preview1`. It includes file system access, standard I/O,
-# environment variables, and command-line argument handling.
+# Provides the stable WASI Preview 1 host runtime including capability-based
+# filesystem access via `VFS`, standard I/O, environment variables, arguments,
+# and virtualized networking via `VSock`.
+#
+# ```
+# ctx = Awsm::WASI::Preview1::Context.build
+#   .default_cli
+#   .memory_fs
+#   .build
+# ```
 module Awsm::WASI::Preview1
   VERSION = "snapshot1" # WASI Preview 1
 
-  # WASI Preview 1 Context
+  # WASI Preview 1 Context.
   #
-  # The context is the main entry point for WASI functionality, providing access to:
-  # - File system operations with capability-based security
-  # - Standard I/O streams (stdin, stdout, stderr)
+  # The main entry point for `wasi_snapshot_preview1` host functionality, providing:
+  # - File system operations with capability-based preopened directories
+  # - Standard I/O streams (`stdin`, `stdout`, `stderr`)
   # - Environment variables and command-line arguments
   # - Process exit handling
   #
@@ -26,7 +33,7 @@ module Awsm::WASI::Preview1
   #
   # ```
   # # Using the builder pattern (recommended)
-  # ctx = WASI::Preview1::Context.build
+  # ctx = Awsm::WASI::Preview1::Context.build
   #   .default_cli # Use system stdio and environment
   #   .local_fs    # Use local file system
   #   .build
@@ -38,7 +45,7 @@ module Awsm::WASI::Preview1
   # ctx.write_stdout("Hello, WASI!".to_slice)
   #
   # # Legacy constructor
-  # ctx = WASI::Preview1::Context.new(
+  # ctx = Awsm::WASI::Preview1::Context.new(
   #   args: ["program", "arg1"],
   #   env: {"VAR" => "value"},
   #   preopen_dirs: ["/tmp"]
@@ -144,15 +151,23 @@ module Awsm::WASI::Preview1
       !@cli.nil?
     end
 
-    # Delegate accessors to legacy internal state for backward compat
+    # Returns the legacy `CLI::Environment` wrapper for backward compatibility.
+    #
+    # Raises `NilAssertionError` if the context was built without a CLI component.
     def environment : CLI::Environment
       @environment.not_nil!
     end
 
+    # Returns the legacy `CLI::StandardStreams` wrapper for backward compatibility.
+    #
+    # Raises `NilAssertionError` if the context was built without a CLI component.
     def streams : CLI::StandardStreams
       @streams.not_nil!
     end
 
+    # Returns the legacy `CLI::Exit` helper for backward compatibility.
+    #
+    # Raises `NilAssertionError` if the context was built without a CLI component.
     def exit : CLI::Exit
       @exit.not_nil!
     end
@@ -495,19 +510,16 @@ module Awsm::WASI::Preview1
       end
     end
 
-    # Builder for constructing WASI contexts with custom components
+    # Builder for constructing WASI Preview 1 contexts with custom components.
     #
-    # Provides a fluent interface for configuring WASI contexts. The builder
-    # allows you to customize CLI behavior, file system access, and socket
-    # providers before creating the final context.
-    #
-    # ## Example
+    # Provides a fluent interface for configuring CLI behavior, virtualized
+    # file system access, and socket providers before constructing a `Context`.
     #
     # ```
-    # ctx = Context::Builder.new
+    # ctx = Awsm::WASI::Preview1::Context::Builder.new
     #   .cli { |b| b.args(["myapp", "arg1"]).inherit_env.inherit_stdio }
     #   .local_fs
-    #   .system_vsock
+    #   .system_sockets
     #   .build
     # ```
     class Builder
@@ -516,6 +528,7 @@ module Awsm::WASI::Preview1
       @tcp_network : VSock::TCP::Network?
       @udp_network : VSock::UDP::Network?
 
+      # Creates a new `Context::Builder` with default (unset) component options.
       def initialize
         @cli = nil
         @vfs = nil
@@ -594,6 +607,7 @@ module Awsm::WASI::Preview1
         self
       end
 
+      # Constructs and returns a configured `Preview1::Context`.
       def build : Context
         Context.new(cli: @cli, vfs: @vfs, tcp_network: @tcp_network, udp_network: @udp_network)
       end

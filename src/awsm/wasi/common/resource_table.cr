@@ -1,45 +1,45 @@
 require "sync/rw_lock"
 
+# Shared WASI namespaces and resource management primitives.
+#
+# ```
+# table = Awsm::WASI::ResourceTable(String).new
+# handle = table.add("resource")
+# ```
 module Awsm::WASI
-  # Resource table for managing WASI resources
+  # Thread-safe resource table for managing WASI resource handles.
   #
-  # In WASI, resources are opaque handles that refer to host-managed objects
-  # such as file descriptors, streams, directories, and sockets. The resource
-  # table provides a mapping from handles (unsigned integers) to the actual
-  # resource objects.
+  # In WASI (Preview 1, Preview 2, and Preview 3), resources are opaque `UInt32`
+  # handles referring to host-managed objects such as file descriptors, streams,
+  # directories, pollables, and sockets.
   #
   # ## Thread Safety
   #
-  # When compiled with multithreading support (`-Dmt`), operations are
-  # automatically synchronized using a mutex to ensure thread safety.
+  # Synchronizes concurrent access using `Sync::RWLock`.
   #
   # ## Usage
   #
   # ```
-  # # Create a resource table for file descriptors
-  # table = WASI::ResourceTable(FileDescriptor).new
-  #
-  # # Add a resource and get its handle
-  # fd = FileDescriptor.new(...)
-  # handle = table.add(fd)
-  #
-  # # Retrieve a resource by handle
-  # if fd = table.get(handle)
-  #   # Use the resource
-  # end
-  #
-  # # Remove a resource when done
-  # table.remove(handle)
+  # table = Awsm::WASI::ResourceTable(String).new
+  # handle = table.add("example")
+  # table.get(handle)    # => "example"
+  # table.remove(handle) # => "example"
   # ```
   class ResourceTable(T)
     @next_handle : UInt32
     @resources : Hash(UInt32, T)
     @lock : Sync::RWLock
 
+    # Acquires an exclusive write lock on the resource table and yields to the block.
+    #
+    # Returns the value returned by the block.
     def with_lock(&block)
       @lock.write { yield }
     end
 
+    # Acquires a shared read lock on the resource table and yields to the block.
+    #
+    # Returns the value returned by the block.
     def with_read_lock(&block)
       @lock.read { yield }
     end

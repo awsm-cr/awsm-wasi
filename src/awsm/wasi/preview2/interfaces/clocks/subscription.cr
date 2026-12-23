@@ -1,10 +1,19 @@
 require "./monotonic_clock"
 require "../io/poll"
 
+# WASI Preview 2 clock interfaces (`wasi:clocks/*@0.2.0`).
 module Awsm::WASI::Preview2::Interfaces::Clocks
-  # Clock subscription for polling
+  # Pollable clock subscription backing `wasi:clocks/monotonic-clock@0.2.0`
+  # `subscribe-instant` and `subscribe-duration`.
   #
-  # Allows waiting for a specific time or duration using wasi:io/poll
+  # Pairs a monotonic trigger deadline with an `IO::Pollable` so `wasi:io/poll@0.2.0`
+  # can sleep directly until the deadline expires.
+  #
+  # ```
+  # sub = Awsm::WASI::Preview2::Interfaces::Clocks::ClockSubscription.subscribe_duration(1_000_000_u64, 1_u32)
+  # sub.pollable.block_until_ready
+  # sub.triggered? # => true
+  # ```
   class ClockSubscription
     alias Instant = MonotonicClock::Instant
     alias Duration = MonotonicClock::Duration

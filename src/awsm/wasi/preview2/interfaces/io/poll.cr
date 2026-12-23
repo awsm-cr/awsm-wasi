@@ -1,14 +1,34 @@
+# Implementation of `wasi:io/poll@0.2.0` and `wasi:io/streams@0.2.0`.
+#
+# Provides `Pollable` resources and readiness polling functions (`poll_list`,
+# `poll_one`, `poll_list_timeout`) for waiting on streams, sockets, and clocks.
+#
+# ```
+# pollable = Awsm::WASI::Preview2::Interfaces::IO.pollable_from_input_stream(1_u32)
+# Awsm::WASI::Preview2::Interfaces::IO.poll_one(pollable)
+# ```
 module Awsm::WASI::Preview2::Interfaces::IO
-  # wasi:io/poll interface
+  # Pollable resource (`wasi:io/poll@0.2.0#pollable`).
   #
-  # Provides async I/O polling functionality for WASI components.
-  # Allows waiting on multiple pollable resources (streams, sockets, clocks).
-
-  # Pollable resource
+  # Represents an asynchronous event source (input stream, output stream,
+  # monotonic clock deadline, or socket) that can be checked or waited on
+  # for readiness.
   #
-  # Represents a resource that can be polled for readiness.
-  # Examples: input streams, output streams, sockets, clock subscriptions.
+  # ```
+  # p = Awsm::WASI::Preview2::Interfaces::IO::Pollable.new(
+  #   Awsm::WASI::Preview2::Interfaces::IO::Pollable::Type::Clock,
+  #   1_u32,
+  #   Awsm::WASI::Preview2::Interfaces::Clocks::MonotonicClock.now
+  # )
+  # p.ready? # => true
+  # ```
   class Pollable
+    # Underlying resource category associated with a `Pollable`.
+    #
+    # ```
+    # kind = Awsm::WASI::Preview2::Interfaces::IO::Pollable::Type::Clock
+    # kind.clock? # => true
+    # ```
     enum Type
       InputStream
       OutputStream
@@ -21,6 +41,11 @@ module Awsm::WASI::Preview2::Interfaces::IO
     getter deadline_ns : UInt64?
     @ready : Bool
 
+    # Creates a new `Pollable` for the given resource `type` and `handle`.
+    #
+    # - `type`: Kind of underlying resource (`InputStream`, `OutputStream`, `Clock`, `Socket`).
+    # - `handle`: Resource handle identifying the event source.
+    # - `deadline_ns`: Optional monotonic deadline in nanoseconds (for `Type::Clock`).
     def initialize(@type : Type, @handle : UInt32, @deadline_ns : UInt64? = nil)
       @ready = false
     end

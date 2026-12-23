@@ -9,27 +9,35 @@
 # - Support async/pollable operations
 # - Have more structured error handling
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
-    # I/O interfaces for WASI Preview 2
+    # I/O interfaces for WASI Preview 2 (`wasi:io/streams@0.2.0`, `wasi:io/poll@0.2.0`).
+    #
+    # ```
+    # out = Awsm::WASI::Preview2::Interfaces::IO::OutputStream.new(1_u32, STDOUT)
+    # out.write("hello\n".to_slice)
+    # ```
     module IO
-      # Input stream resource for reading bytes
+      # Input stream resource (`wasi:io/streams@0.2.0#input-stream`).
       #
-      # Represents a readable stream in the WASI Preview 2 component model.
-      # Input streams can be polled for readiness and support both blocking
-      # and non-blocking reads.
+      # Wraps a Crystal `::IO` object with an explicit WASI resource `handle` and
+      # supports non-blocking (`read`) and blocking (`blocking_read`) reads.
       #
       # ```
-      # stream = InputStream.new(1_u32, STDIN)
+      # stream = Awsm::WASI::Preview2::Interfaces::IO::InputStream.new(1_u32, IO::Memory.new("hi"))
       # result = stream.read(1024_u64)
-      # if result.ok?
-      #   data = result.unwrap
-      # end
+      # result.unwrap # => Bytes[104, 105]
       # ```
       class InputStream
         getter handle : UInt32
         getter io : ::IO
 
+        # Creates a new `InputStream` resource.
+        #
+        # - `handle`: Resource table handle assigned to this stream.
+        # - `io`: Underlying readable Crystal `::IO`.
         def initialize(@handle : UInt32, @io : ::IO)
         end
 
@@ -59,21 +67,25 @@ module Awsm::WASI::Preview2
         end
       end
 
-      # Output stream resource for writing bytes
+      # Output stream resource (`wasi:io/streams@0.2.0#output-stream`).
       #
-      # Represents a writable stream in the WASI Preview 2 component model.
-      # Output streams can be polled for readiness and support both blocking
-      # and non-blocking writes with flush control.
+      # Wraps a Crystal `::IO` object with an explicit WASI resource `handle` and
+      # supports `write`, `blocking_write`, and `flush`.
       #
       # ```
-      # stream = OutputStream.new(2_u32, STDOUT)
-      # result = stream.write("Hello!".to_slice)
+      # buf = IO::Memory.new
+      # stream = Awsm::WASI::Preview2::Interfaces::IO::OutputStream.new(2_u32, buf)
+      # stream.write("Hello!".to_slice)
       # stream.flush
       # ```
       class OutputStream
         getter handle : UInt32
         getter io : ::IO
 
+        # Creates a new `OutputStream` resource.
+        #
+        # - `handle`: Resource table handle assigned to this stream.
+        # - `io`: Underlying writable Crystal `::IO`.
         def initialize(@handle : UInt32, @io : ::IO)
         end
 

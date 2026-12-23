@@ -3,13 +3,33 @@
 
 require "vfs"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
+    # Implementation of `wasi:filesystem/types@0.2.0` and `wasi:filesystem/preopens@0.2.0`.
+    #
+    # Provides descriptor resources, metadata structs, and flag enums backed by
+    # a pluggable `VFS::FileSystem` (`VFS.memory` or `VFS.local`).
+    #
+    # ```
+    # fd = Awsm::WASI::Preview2::Interfaces::Filesystem::FileDescriptor.new(
+    #   "/",
+    #   Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorType::Directory,
+    #   Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorFlags::Read,
+    #   VFS.memory
+    # )
+    # ```
     module Filesystem
-      # File descriptor type (handle to a resource)
+      # File descriptor resource handle (`UInt32`).
       alias Descriptor = UInt32
 
-      # File type
+      # WASI 0.2 descriptor type (`wasi:filesystem/types@0.2.0#descriptor-type`).
+      #
+      # ```
+      # dt = Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorType::RegularFile
+      # dt.regular_file? # => true
+      # ```
       enum DescriptorType : UInt8
         Unknown      = 0
         BlockDevice  = 1
@@ -21,7 +41,11 @@ module Awsm::WASI::Preview2
         SymbolicLink = 7
       end
 
-      # File descriptor flags
+      # Descriptor flags (`wasi:filesystem/types@0.2.0#descriptor-flags`).
+      #
+      # ```
+      # flags = Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorFlags::Read
+      # ```
       @[Flags]
       enum DescriptorFlags : UInt16
         Read     = 0x0001
@@ -33,7 +57,11 @@ module Awsm::WASI::Preview2
         RSync    = 0x0040
       end
 
-      # File open flags
+      # File open flags (`wasi:filesystem/types@0.2.0#open-flags`).
+      #
+      # ```
+      # oflags = Awsm::WASI::Preview2::Interfaces::Filesystem::OpenFlags::Create
+      # ```
       @[Flags]
       enum OpenFlags : UInt16
         Create    = 0x0001
@@ -42,7 +70,11 @@ module Awsm::WASI::Preview2
         Truncate  = 0x0008
       end
 
-      # File permissions
+      # POSIX-style permission flags for file creation.
+      #
+      # ```
+      # perms = Awsm::WASI::Preview2::Interfaces::Filesystem::Permissions::Read
+      # ```
       @[Flags]
       enum Permissions : UInt16
         Read    = 0x0004
@@ -50,7 +82,14 @@ module Awsm::WASI::Preview2
         Execute = 0x0001
       end
 
-      # File metadata/stats
+      # File metadata record (`wasi:filesystem/types@0.2.0#descriptor-stat`).
+      #
+      # ```
+      # stat = Awsm::WASI::Preview2::Interfaces::Filesystem::FileStat.new(
+      #   file_type: Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorType::RegularFile,
+      #   size: 64_u64
+      # )
+      # ```
       struct FileStat
         property dev : UInt64
         property ino : UInt64
@@ -61,6 +100,16 @@ module Awsm::WASI::Preview2
         property mtim : UInt64
         property ctim : UInt64
 
+        # Creates a new `FileStat` record with the given metadata fields.
+        #
+        # - `dev`: Device identifier.
+        # - `ino`: Inode number.
+        # - `file_type`: `DescriptorType` of the entry.
+        # - `nlink`: Hard-link count.
+        # - `size`: Size in bytes.
+        # - `atim`: Last access timestamp in nanoseconds since Unix epoch.
+        # - `mtim`: Last modification timestamp in nanoseconds since Unix epoch.
+        # - `ctim`: Last status-change timestamp in nanoseconds since Unix epoch.
         def initialize(
           @dev = 0_u64,
           @ino = 0_u64,
@@ -74,17 +123,37 @@ module Awsm::WASI::Preview2
         end
       end
 
-      # Directory entry
+      # Directory entry record (`wasi:filesystem/types@0.2.0#directory-entry`).
+      #
+      # ```
+      # entry = Awsm::WASI::Preview2::Interfaces::Filesystem::DirectoryEntry.new(
+      #   "file.txt",
+      #   Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorType::RegularFile
+      # )
+      # ```
       struct DirectoryEntry
         property name : String
         property file_type : DescriptorType
 
+        # Creates a new `DirectoryEntry`.
+        #
+        # - `name`: Entry filename.
+        # - `file_type`: `DescriptorType` of the entry.
         def initialize(@name : String, @file_type : DescriptorType = DescriptorType::Unknown)
         end
       end
 
-      # File descriptor resource for Preview 2
-      # Uses VFS for actual filesystem operations
+      # WASI 0.2 `descriptor` resource (`wasi:filesystem/types@0.2.0#descriptor`)
+      # backed by a `VFS::FileSystem`.
+      #
+      # ```
+      # fd = Awsm::WASI::Preview2::Interfaces::Filesystem::FileDescriptor.new(
+      #   "/",
+      #   Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorType::Directory,
+      #   Awsm::WASI::Preview2::Interfaces::Filesystem::DescriptorFlags::Read,
+      #   VFS.memory
+      # )
+      # ```
       class FileDescriptor
         getter path : String
         getter io : ::IO?
@@ -211,11 +280,22 @@ module Awsm::WASI::Preview2
         end
       end
 
-      # Preopened directory resource
+      # Preopened directory record (`wasi:filesystem/preopens@0.2.0`).
+      #
+      # Associates a guest-visible directory `path` with its descriptor handle.
+      #
+      # ```
+      # preopen = Awsm::WASI::Preview2::Interfaces::Filesystem::PreopenedDirectory.new("/data", 1_u32)
+      # preopen.path # => "/data"
+      # ```
       class PreopenedDirectory
         getter path : String
         getter descriptor : UInt32
 
+        # Creates a new `PreopenedDirectory`.
+        #
+        # - `path`: Directory path exposed to the guest.
+        # - `descriptor`: Descriptor handle in the context's filesystem table.
         def initialize(@path : String, @descriptor : UInt32)
         end
       end

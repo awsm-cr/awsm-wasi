@@ -1,14 +1,17 @@
-# WASI Preview 1 (snapshot1) type definitions
+# WASI Preview 1 (`wasi_snapshot_preview1`) type definitions.
 #
-# This module contains type definitions specific to WASI Preview 1, including
-# error codes, file descriptors, and result types that match the WASI snapshot1
-# specification.
-
+# Contains error codes (`Errno`), descriptor and size aliases, stream errors,
+# and the `Result(T, E)` struct used across Preview 1 host functions.
+#
+# ```
+# res = Awsm::WASI::Preview1::Result(Int32, Awsm::WASI::Preview1::Errno).ok(42)
+# res.unwrap # => 42
+# ```
 module Awsm::WASI::Preview1
-  # WASI error codes (errno values)
+  # WASI error codes (`errno` values) for `wasi_snapshot_preview1`.
   #
-  # These error codes match the POSIX errno values and are returned by
-  # WASI functions to indicate various error conditions.
+  # Matches POSIX/WASI errno codes returned by Preview 1 host functions
+  # (and reused as error codes by Preview 2/3 filesystem wrappers).
   #
   # ## Common Errors
   # - `Success`: No error occurred (0)
@@ -17,7 +20,10 @@ module Awsm::WASI::Preview1
   # - `NoEnt`: No such file or directory
   # - `Io`: General I/O error
   #
-  # See the WASI specification for the complete list of error codes.
+  # ```
+  # err = Awsm::WASI::Preview1::Errno::NoEnt
+  # err.value # => 44_u16
+  # ```
   enum Errno : UInt16
     Success  =  0
     TooBig   =  1 # Argument list too long
@@ -63,40 +69,29 @@ module Awsm::WASI::Preview1
   # ```
   alias Timestamp = UInt64
 
-  # Stream error enumeration
-  #
-  # Represents errors that can occur during stream I/O operations.
-  # This is specific to Preview 1's stream handling.
+  # Stream error enumeration for Preview 1 stream I/O operations.
   #
   # ## Values
   # - `LastOperationFailed`: The last I/O operation failed
   # - `Closed`: The stream has been closed
+  #
+  # ```
+  # err = Awsm::WASI::Preview1::StreamError::Closed
+  # err.closed? # => true
+  # ```
   enum StreamError
     LastOperationFailed
     Closed
   end
 
-  # Result type for operations that can fail
+  # Result type for fallible Preview 1 operations.
   #
-  # A Rust-inspired result type that represents either success (`ok`) or failure (`err`).
-  # This is Preview 1's version of the common Result type, using Preview1::Errno
-  # as the default error type.
-  #
-  # ## Usage
+  # Represents either success (`ok`) containing `T` or failure (`err`)
+  # containing `E` (typically `Errno`).
   #
   # ```
-  # # Create a successful result
-  # result = WASI::Preview1::Result(Int32, Errno).ok(42)
-  #
-  # # Create an error result
-  # result = WASI::Preview1::Result(Int32, Errno).err(Errno::NoEnt)
-  #
-  # # Check result and unwrap
-  # if result.ok?
-  #   value = result.unwrap
-  # else
-  #   error = result.unwrap_err
-  # end
+  # result = Awsm::WASI::Preview1::Result(Int32, Awsm::WASI::Preview1::Errno).ok(42)
+  # result.unwrap # => 42
   # ```
   struct Result(T, E)
     @tag : Symbol

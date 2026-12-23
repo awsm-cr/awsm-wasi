@@ -1,10 +1,16 @@
 require "vsock"
 require "./network"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
-  # wasi:sockets/ip-name-lookup interface
+  # Implementation of `wasi:sockets/ip-name-lookup@0.2.0`.
   #
-  # Provides DNS resolution functionality for WASI components.
+  # Provides DNS hostname resolution backed by a `VSock::TCP::Network` provider.
+  #
+  # ```
+  # net = VSock::TCP.system
+  # res = Awsm::WASI::Preview2::IpNameLookup.resolve_addresses(net, "localhost")
+  # ```
   module IpNameLookup
     # Resolve a hostname to IP addresses
     #

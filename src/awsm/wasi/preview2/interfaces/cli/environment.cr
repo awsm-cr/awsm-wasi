@@ -7,50 +7,57 @@
 # including environment variables, command-line arguments, and the initial
 # working directory.
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
+    # WASI Preview 2 CLI interfaces (`wasi:cli/*@0.2.0`).
     module CLI
-      # Environment interface for accessing process environment
+      # Implementation of `wasi:cli/environment@0.2.0`.
       #
       # Provides read-only access to the program's environment variables,
       # command-line arguments, and initial working directory.
+      #
+      # ```
+      # ctx = Awsm::WASI::Preview2::Context.build.args(["app"]).build
+      # Awsm::WASI::Preview2::Interfaces::CLI::Environment.get_arguments(ctx) # => ["app"]
+      # ```
       module Environment
-        # Get all environment variables
+        # Returns all environment variables as an array of `{key, value}` tuples.
         #
-        # Returns a list of (key, value) tuples representing all environment
-        # variables available to the program.
+        # Maps to `wasi:cli/environment@0.2.0#get-environment`.
+        #
+        # - `context`: Active `Preview2::Context`.
         #
         # ```
-        # env_vars = Environment.get_environment(context)
-        # env_vars.each do |key, value|
-        #   puts "#{key}=#{value}"
-        # end
+        # env_vars = Awsm::WASI::Preview2::Interfaces::CLI::Environment.get_environment(context)
+        # env_vars.each { |key, value| puts "#{key}=#{value}" }
         # ```
         def self.get_environment(context : Context) : Array(Tuple(String, String))
           context.env.to_a
         end
 
-        # Get command-line arguments
-        #
         # Returns the list of command-line arguments passed to the program.
-        # By convention, the first argument is the program name.
+        #
+        # Maps to `wasi:cli/environment@0.2.0#get-arguments`.
+        #
+        # - `context`: Active `Preview2::Context`.
         #
         # ```
-        # args = Environment.get_arguments(context)
-        # puts "Program: #{args[0]}"
+        # args = Awsm::WASI::Preview2::Interfaces::CLI::Environment.get_arguments(context)
         # ```
         def self.get_arguments(context : Context) : Array(String)
           context.args
         end
 
-        # Get initial working directory
+        # Returns the initial working directory path if configured, or `nil`.
         #
-        # Returns the initial working directory path if one was set, or `nil`
-        # if no initial directory was specified. This represents the directory
-        # the program should consider as its starting location.
+        # Maps to `wasi:cli/environment@0.2.0#initial-cwd`.
+        #
+        # - `context`: Active `Preview2::Context`.
         #
         # ```
-        # if cwd = Environment.initial_cwd(context)
+        # if cwd = Awsm::WASI::Preview2::Interfaces::CLI::Environment.initial_cwd(context)
         #   puts "Working directory: #{cwd}"
         # end
         # ```

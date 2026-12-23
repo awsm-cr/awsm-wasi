@@ -5,22 +5,33 @@
 # This interface returns a handle to an input stream resource that can be used
 # to read data from the program's standard input.
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
-    # Command-line interface modules for WASI Preview 2
+    # Command-line interface modules for WASI Preview 2 (`wasi:cli/*@0.2.0`).
+    #
+    # ```
+    # handle = Awsm::WASI::Preview2::Interfaces::CLI::Stdin.get_stdin(context)
+    # ```
     module CLI
-      # Standard input interface
+      # Implementation of `wasi:cli/stdin@0.2.0`.
       #
-      # Provides access to stdin as a stream resource. The stream can be
-      # read from using the I/O streams interface.
+      # Provides access to standard input as an `input-stream` resource handle.
+      #
+      # ```
+      # handle = Awsm::WASI::Preview2::Interfaces::CLI::Stdin.get_stdin(context)
+      # stream = context.get_input_stream(handle)
+      # ```
       module Stdin
-        # Get the standard input stream handle
+        # Returns the `input-stream` resource handle for standard input.
         #
-        # Returns an input-stream resource handle that can be used to
-        # read from stdin.
+        # Maps to `wasi:cli/stdin@0.2.0#get-stdin`.
+        #
+        # - `context`: Active `Preview2::Context`.
         #
         # ```
-        # handle = Stdin.get_stdin(context)
+        # handle = Awsm::WASI::Preview2::Interfaces::CLI::Stdin.get_stdin(context)
         # stream = context.get_input_stream(handle)
         # ```
         def self.get_stdin(context : Context) : UInt32

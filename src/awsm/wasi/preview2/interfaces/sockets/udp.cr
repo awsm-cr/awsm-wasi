@@ -1,16 +1,35 @@
 require "vsock"
 require "./network"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
-  # wasi:sockets/udp interface
+  # Implementation of `wasi:sockets/udp@0.2.0`.
   #
-  # Provides UDP socket functionality for WASI components.
+  # Provides UDP socket creation, binding, datagram send/receive, and local
+  # address queries virtualized through `VSock::UDP::Network`.
+  #
+  # ```
+  # net = VSock::UDP.memory
+  # sock = Awsm::WASI::Preview2::Udp.create_udp_socket(net)
+  # ```
   module Udp
-    # UDP socket resource
+    # WASI 0.2 `udp-socket` resource (`wasi:sockets/udp@0.2.0#udp-socket`).
+    #
+    # Wraps a `VSock::UDP::Socket` with WASI `Result(..., Network::ErrorCode)`
+    # error handling.
+    #
+    # ```
+    # sock = Awsm::WASI::Preview2::Udp.create_udp_socket(VSock::UDP.memory)
+    # sock.close
+    # ```
     class UdpSocket
       @socket : VSock::UDP::Socket
       @network : VSock::UDP::Network
 
+      # Creates a new `UdpSocket` wrapping `socket` on `network`.
+      #
+      # - `socket`: Underlying `VSock::UDP::Socket`.
+      # - `network`: Owning `VSock::UDP::Network`.
       def initialize(@socket : VSock::UDP::Socket, @network : VSock::UDP::Network)
       end
 

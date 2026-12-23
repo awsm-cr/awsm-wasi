@@ -1,11 +1,24 @@
 require "socket"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
-  # wasi:sockets/network interface
+  # Implementation of `wasi:sockets/network@0.2.0`.
   #
-  # Provides core network functionality and error types for socket operations.
+  # Provides core network address types, error codes, and conversions between
+  # Crystal `::Socket::IPAddress` and WASI `IpSocketAddress`.
+  #
+  # ```
+  # addr = Awsm::WASI::Preview2::Network::IpSocketAddress.new(
+  #   Awsm::WASI::Preview2::Network::IpAddressFamily::IPv4, "127.0.0.1", 8080_u16
+  # )
+  # ```
   module Network
-    # Network error codes
+    # Network error codes (`wasi:sockets/network@0.2.0#error-code`).
+    #
+    # ```
+    # err = Awsm::WASI::Preview2::Network::ErrorCode::ConnectionRefused
+    # err.connection_refused? # => true
+    # ```
     enum ErrorCode
       # Unknown error
       Unknown
@@ -39,23 +52,45 @@ module Awsm::WASI::Preview2
       NameUnresolvable
     end
 
-    # IP address family
+    # IP address family (`wasi:sockets/network@0.2.0#ip-address-family`).
+    #
+    # ```
+    # fam = Awsm::WASI::Preview2::Network::IpAddressFamily::IPv4
+    # fam.ipv4? # => true
+    # ```
     enum IpAddressFamily
       IPv4
       IPv6
     end
 
-    # IP address representation
+    # IP address representation as `{IpAddressFamily, String}`.
     alias IpAddress = {IpAddressFamily, String}
 
-    # IP socket address (IP + port)
+    # IP socket address combining an `IpAddress` and a `UInt16` port
+    # (`wasi:sockets/network@0.2.0#ip-socket-address`).
+    #
+    # ```
+    # addr = Awsm::WASI::Preview2::Network::IpSocketAddress.new(
+    #   Awsm::WASI::Preview2::Network::IpAddressFamily::IPv4, "127.0.0.1", 8080_u16
+    # )
+    # addr.port # => 8080_u16
+    # ```
     struct IpSocketAddress
       property address : IpAddress
       property port : UInt16
 
+      # Creates an `IpSocketAddress` from an `IpAddress` tuple and `port`.
+      #
+      # - `address`: `{IpAddressFamily, String}` tuple.
+      # - `port`: TCP/UDP port number (`0..65535`).
       def initialize(@address : IpAddress, @port : UInt16)
       end
 
+      # Creates an `IpSocketAddress` from an `IpAddressFamily`, `host` string, and `port`.
+      #
+      # - `family`: `IpAddressFamily::IPv4` or `IpAddressFamily::IPv6`.
+      # - `host`: IP address string (e.g., `"127.0.0.1"` or `"::1"`).
+      # - `port`: TCP/UDP port number (`0..65535`).
       def initialize(family : IpAddressFamily, host : String, @port : UInt16)
         @address = {family, host}
       end

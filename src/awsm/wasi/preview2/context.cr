@@ -14,40 +14,43 @@ require "vsock"
 require "./interfaces/io/poll"
 require "./interfaces/clocks/subscription"
 
+# WASI Preview 2 (`wasi:*@0.2.0`) component model host implementation.
+#
+# Provides resource-based interfaces for CLI, streams, polling, clocks,
+# random numbers, virtualized filesystem (`VFS`), and sockets (`VSock`).
+#
+# ```
+# ctx = Awsm::WASI::Preview2::Context.build
+#   .args(["app"])
+#   .memory_fs
+#   .build
+# ```
 module Awsm::WASI::Preview2
-  # WASI Preview 2 Context
+  # WASI Preview 2 (`0.2.0`) execution context.
   #
-  # The main entry point for WASI Preview 2 functionality. Manages all resources
-  # including streams, file descriptors, pollables, and clock subscriptions.
+  # The main entry point for WASI 0.2 host functionality. Manages resource tables
+  # for `wasi:io/streams@0.2.0`, `wasi:io/poll@0.2.0`, `wasi:clocks/*@0.2.0`,
+  # `wasi:filesystem/types@0.2.0`, `wasi:cli/*@0.2.0`, and `wasi:sockets/*@0.2.0`.
   #
   # ## Features
-  # - Resource-based API with explicit lifetime management
+  # - Resource-based API with explicit handle lifetime management
   # - Stream I/O with pollable support for async operations
-  # - File system access with capability-based security
-  # - Environment variables and command-line arguments
-  # - Clock and timer interfaces
+  # - Virtualized file system access via `VFS` with capability-based preopens
+  # - Environment variables, command-line arguments, and initial CWD
+  # - Monotonic/wall clocks and pollable timer subscriptions
   #
   # ## Usage
   #
   # ```
-  # # Using the builder pattern
-  # ctx = WASI::Preview2::Context.build
+  # ctx = Awsm::WASI::Preview2::Context.build
   #   .args(["myapp", "arg1"])
   #   .inherit_env
   #   .inherit_stdio
   #   .local_fs
   #   .build
   #
-  # # Access streams
-  # stdin = ctx.stdin
-  # stdout = ctx.stdout
-  #
-  # # Read from stdin
-  # result = stdin.read(1024_u64)
-  #
-  # # Write to stdout
-  # stdout.write("Hello!".to_slice)
-  # stdout.flush
+  # ctx.stdout.write("Hello!\n".to_slice)
+  # ctx.stdout.flush
   # ```
   class Context
     # Stream resources
@@ -78,6 +81,17 @@ module Awsm::WASI::Preview2
     getter filesystem : WASI::ResourceTable(Interfaces::Filesystem::FileDescriptor)
     getter preopens : Array(Interfaces::Filesystem::PreopenedDirectory)
 
+    # Creates a new WASI Preview 2 `Context`.
+    #
+    # - `args`: Command-line arguments exposed via `wasi:cli/environment@0.2.0`.
+    # - `env`: Environment variables map.
+    # - `stdin`: Readable `::IO` for standard input (defaults to `STDIN`).
+    # - `stdout`: Writable `::IO` for standard output (defaults to `STDOUT`).
+    # - `stderr`: Writable `::IO` for standard error (defaults to `STDERR`).
+    # - `initial_cwd`: Optional initial working directory path.
+    # - `vfs`: Virtual filesystem provider (defaults to `VFS.local`).
+    # - `tcp_network`: Virtual TCP socket network (defaults to `VSock::TCP.system`).
+    # - `udp_network`: Virtual UDP socket network (defaults to `VSock::UDP.system`).
     def initialize(
       @args : Array(String) = [] of String,
       @env : Hash(String, String) = {} of String => String,
@@ -123,34 +137,52 @@ module Awsm::WASI::Preview2
       @output_streams.get(handle)
     end
 
-    # Convenience accessors for standard streams
+    # Returns the standard input `Interfaces::IO::InputStream` resource.
     def stdin : Interfaces::IO::InputStream
       @input_streams.get(@stdin_handle).not_nil!
     end
 
+    # Returns the standard output `Interfaces::IO::OutputStream` resource.
     def stdout : Interfaces::IO::OutputStream
       @output_streams.get(@stdout_handle).not_nil!
     end
 
+    # Returns the standard error `Interfaces::IO::OutputStream` resource.
     def stderr : Interfaces::IO::OutputStream
       @output_streams.get(@stderr_handle).not_nil!
     end
 
-    # Interface implementations
+    # Context-bound WASI Preview 2 interface implementations.
+    #
+    # ```
+    # env_iface = ctx.environment
+    # env_iface.get_arguments
+    # ```
     module InterfaceImpl
-      # Environment interface implementation
+      # Context-bound implementation of `wasi:cli/environment@0.2.0`.
+      #
+      # ```
+      # env = ctx.environment
+      # env.get_environment
+      # ```
       class Environment
+        # Creates an environment interface bound to `ctx`.
+        #
+        # - `ctx`: Owning `Preview2::Context`.
         def initialize(@ctx : Context)
         end
 
+        # Returns the context's environment variables map (`wasi:cli/environment@0.2.0`).
         def get_environment : Hash(String, String)
           @ctx.env
         end
 
+        # Returns the context's command-line arguments (`wasi:cli/environment@0.2.0`).
         def get_arguments : Array(String)
           @ctx.args
         end
 
+        # Returns the context's initial working directory, or `nil` if unset.
         def initial_cwd : String?
           @ctx.initial_cwd
         end
@@ -340,21 +372,18 @@ module Awsm::WASI::Preview2
       ready_indices.map { |idx| handles[idx] }
     end
 
-    # Builder for constructing WASI Preview 2 contexts
+    # Builder for constructing WASI Preview 2 contexts.
     #
-    # Provides a fluent interface for configuring all aspects of the WASI
-    # environment before creating the context. The builder allows customization
-    # of streams, environment, file systems, and socket providers.
-    #
-    # ## Example
+    # Provides a fluent interface for configuring streams, environment,
+    # virtualized file systems, and socket providers before constructing a `Context`.
     #
     # ```
-    # ctx = Context::Builder.new
+    # ctx = Awsm::WASI::Preview2::Context::Builder.new
     #   .args(["myapp", "--verbose"])
     #   .inherit_env
     #   .inherit_stdio
     #   .initial_cwd("/workspace")
-    #   .memory_fs # Use in-memory filesystem for testing
+    #   .memory_fs
     #   .build
     # ```
     class Builder
@@ -368,36 +397,53 @@ module Awsm::WASI::Preview2
       @tcp_network : VSock::TCP::Network? = nil
       @udp_network : VSock::UDP::Network? = nil
 
+      # Sets the command-line arguments to `args` and returns `self`.
+      #
+      # - `args`: Array of argument strings.
       def args(args : Array(String)) : self
         @args = args
         self
       end
 
+      # Sets the environment variables to `env` and returns `self`.
+      #
+      # - `env`: Hash mapping variable names to values.
       def env(env : Hash(String, String)) : self
         @env = env
         self
       end
 
+      # Copies all current host `ENV` variables into the context and returns `self`.
       def inherit_env : self
         @env = ENV.to_h
         self
       end
 
+      # Sets the standard input stream to `io` and returns `self`.
+      #
+      # - `io`: Readable `::IO` for `stdin`.
       def stdin(io : ::IO) : self
         @stdin = io
         self
       end
 
+      # Sets the standard output stream to `io` and returns `self`.
+      #
+      # - `io`: Writable `::IO` for `stdout`.
       def stdout(io : ::IO) : self
         @stdout = io
         self
       end
 
+      # Sets the standard error stream to `io` and returns `self`.
+      #
+      # - `io`: Writable `::IO` for `stderr`.
       def stderr(io : ::IO) : self
         @stderr = io
         self
       end
 
+      # Configures `stdin`, `stdout`, and `stderr` to inherit host stdio and returns `self`.
       def inherit_stdio : self
         @stdin = STDIN
         @stdout = STDOUT
@@ -405,6 +451,10 @@ module Awsm::WASI::Preview2
         self
       end
 
+      # Sets the initial working directory path exposed via `wasi:cli/environment@0.2.0`.
+      #
+      # - `path`: Initial working directory path.
+      # Returns `self`.
       def initial_cwd(path : String) : self
         @initial_cwd = path
         self
@@ -461,6 +511,7 @@ module Awsm::WASI::Preview2
         self
       end
 
+      # Constructs and returns a configured `Preview2::Context`.
       def build : Context
         Context.new(
           args: @args,

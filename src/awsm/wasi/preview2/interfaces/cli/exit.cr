@@ -6,34 +6,52 @@
 # a success or failure status. In this implementation, exit is handled by
 # raising an exception that can be caught by the host.
 
+# WASI Preview 2 (`wasi:*@0.2.0`) namespace.
 module Awsm::WASI::Preview2
+  # WASI Preview 2 interface implementations (`wasi:*@0.2.0`).
   module Interfaces
+    # WASI Preview 2 CLI interfaces (`wasi:cli/*@0.2.0`).
     module CLI
-      # Exit interface for terminating the program
+      # Implementation of `wasi:cli/exit@0.2.0`.
       #
-      # Provides a controlled way for programs to exit with a status code.
+      # Provides a controlled way for WebAssembly components to terminate with a
+      # success or failure status by raising `Preview1::CLI::ExitException`.
+      #
+      # ```
+      # begin
+      #   Awsm::WASI::Preview2::Interfaces::CLI::Exit.exit(
+      #     Awsm::WASI::Preview2::Interfaces::CLI::Exit::ExitStatus::Success
+      #   )
+      # rescue ex : Awsm::WASI::Preview1::CLI::ExitException
+      #   ex.code # => 0
+      # end
+      # ```
       module Exit
-        # Exit status enumeration
+        # Exit status enumeration mapping to `result<_, _>` in `wasi:cli/exit@0.2.0`.
         #
-        # Represents the exit status of a program:
-        # - `Success`: Program completed successfully (exit code 0)
-        # - `Failure`: Program failed (exit code 1)
+        # - `Success`: Program completed successfully (exit code `0`)
+        # - `Failure`: Program failed (exit code `1`)
+        #
+        # ```
+        # status = Awsm::WASI::Preview2::Interfaces::CLI::Exit::ExitStatus::Success
+        # status.success? # => true
+        # ```
         enum ExitStatus
           Success
           Failure
         end
 
-        # Exit the program with the specified status
+        # Exits the program with the specified `status`.
         #
-        # This method never returns. It raises an `ExitException` that should
-        # be caught by the host to determine the exit code.
+        # Maps to `wasi:cli/exit@0.2.0#exit`. Raises `Preview1::CLI::ExitException`
+        # with code `0` for `ExitStatus::Success` or `1` for `ExitStatus::Failure`.
+        #
+        # - `status`: `ExitStatus::Success` or `ExitStatus::Failure`.
         #
         # ```
-        # # Exit successfully
-        # Exit.exit(ExitStatus::Success)
-        #
-        # # Exit with failure
-        # Exit.exit(ExitStatus::Failure)
+        # Awsm::WASI::Preview2::Interfaces::CLI::Exit.exit(
+        #   Awsm::WASI::Preview2::Interfaces::CLI::Exit::ExitStatus::Success
+        # )
         # ```
         def self.exit(status : ExitStatus) : NoReturn
           code = status.success? ? 0 : 1
