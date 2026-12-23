@@ -12,9 +12,9 @@ dependencies:
   awsm-component-runtime:
     github: awsm-cr/awsm-component-runtime
   vfs:
-    path: ../vfs
+    github: virtual-io-cr/vfs
   vsock:
-    path: ../vsock
+    github: virtual-io-cr/vsock
 
 development_dependencies:
   awsm-wasm:
