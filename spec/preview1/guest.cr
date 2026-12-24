@@ -15,9 +15,7 @@ class Preview1Guest
     @context = Awsm::WASI::Preview1::Context.new(config)
     linker = Awsm::Runtime::Linker.new
     Awsm::WASI::Preview1.link(linker, @context)
-    @signatures = linker.module_imports(@namespace).transform_values do |function|
-      function.as(Awsm::Runtime::Store::FunctionInstance).type
-    end
+    @signatures = linker.host_functions(@namespace)
     imports = [] of String
     # Forwarding through a guest function makes the guest the real caller.
     forwards = [] of String
@@ -29,7 +27,7 @@ class Preview1Guest
       forwards << %((func (param #{params.join(' ')}) #{result} #{locals.join(' ')} call #{index}) (export "#{name}" (func #{@signatures.size + index})))
     end
     wat = "(module #{imports.join('\n')} (memory 2) (export \"memory\" (memory 0)) #{forwards.join('\n')})"
-    @instance = linker.instantiate(Awsm::Runtime::Store.new, Awsm::Text::Parser.parse(wat))
+    @instance = Awsm::Runtime::ModuleInstance.new(Awsm::Runtime::Store.new, Awsm::Text::Parser.parse(wat), linker)
   end
 
   # Calls the WASI function *name*. Strings are stored in memory and passed as
@@ -55,7 +53,7 @@ class Preview1Guest
   end
 
   def memory : Awsm::Runtime::Memory
-    @instance.store.memory(@instance.memory_addrs[0])
+    @instance.export?("memory").as(Awsm::Runtime::Memory)
   end
 
   def poke(address : Int, bytes : Bytes) : Nil

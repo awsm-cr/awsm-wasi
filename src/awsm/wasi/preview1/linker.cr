@@ -16,7 +16,7 @@ module Awsm::WASI::Preview1
   # linker = Awsm::Runtime::Linker.new
   # Awsm::WASI::Preview1.link(linker, context)
   # begin
-  #   linker.instantiate(Awsm::Runtime::Store.new, mod).call("_start", [] of Awsm::Value)
+  #   Awsm::Runtime::ModuleInstance.new(Awsm::Runtime::Store.new, mod, linker).call("_start")
   # rescue exit : Awsm::WASI::Exit
   #   exit.code
   # ensure

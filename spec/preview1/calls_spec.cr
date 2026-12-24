@@ -32,8 +32,8 @@ describe Awsm::WASI::Preview1 do
       path_filestat_get path_filestat_set_times path_link path_open path_readlink path_remove_directory
       path_rename path_symlink path_unlink_file poll_oneoff proc_exit proc_raise random_get sched_yield
       sock_accept sock_recv sock_send sock_shutdown]
-    linker.module_imports("wasi_snapshot_preview1").keys.sort!.should eq expected
-    linker.module_imports("wasi_unstable").keys.sort!.should eq expected - ["sock_accept"]
+    linker.host_functions("wasi_snapshot_preview1").keys.sort!.should eq expected
+    linker.host_functions("wasi_unstable").keys.sort!.should eq expected - ["sock_accept"]
   end
 
   it "passes arguments and environment" do
