@@ -34,6 +34,8 @@ module Awsm::WASI
     # :nodoc:
     getter insecure_seed : {UInt64, UInt64}
 
+    @store : Component::Store?
+
     def initialize(@config : Config = Config.new)
       @config.validate
       @stdin = InputSource.new(@config.stdin)
@@ -42,12 +44,57 @@ module Awsm::WASI
       @insecure_seed = {@config.insecure_random.rand(UInt64), @config.insecure_random.rand(UInt64)}
       @handles = Set(Handle).new.compare_by_identity
       @lock = Sync::RWLock.new
+      @transfers = Atomic(Int32).new(0)
+      @idle = Signal.new
     end
 
-    # Closes everything the guest left open.
+    # Longest wait for data in transit when closing.
+    private LINGER = 5.seconds
+
+    # Closes everything the guest left open, and its store if there still are
+    # transfers for it. Waits a few seconds at most for what the guest wrote to
+    # reach its destination.
     def close : Nil
+      @lock.read { @store }.try(&.close)
       handles = @lock.write { @handles.to_a.tap { @handles.clear } }
       handles.each(&.close)
+      @stdin.close
+      Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + LINGER)] of Pollable)
+    end
+
+    # Runs a transfer between the guest and the host on a fiber of its own.
+    # :nodoc:
+    def transfer(store : Component::Store, &work : ->) : Nil
+      @lock.write { @store = store }
+      @transfers.add(1)
+      spawn(name: "awsm-wasi-transfer") do
+        work.call
+      rescue Component::LockedDown
+        # The guest is gone, and with it whoever would learn the outcome.
+      ensure
+        @transfers.sub(1)
+        @idle.notify
+      end
+    end
+
+    # Ready when no transfer is running.
+    private class Idle < Pollable
+      def initialize(@host : Host)
+      end
+
+      def ready? : Bool
+        !@host.transferring?
+      end
+
+      def signal : Signal?
+        @host.idle
+      end
+    end
+
+    protected getter idle : Signal
+
+    protected def transferring? : Bool
+      @transfers.get > 0
     end
 
     # Counts an object given to the guest, and closes it with the host.
@@ -80,6 +127,7 @@ module Awsm::WASI
       getter object : T
 
       def initialize(@host : Host, @object : T)
+        @closed = Atomic(Bool).new(false)
       end
 
       # Ends tracking without closing the object.
@@ -89,6 +137,7 @@ module Awsm::WASI
       end
 
       def close : Nil
+        return if @closed.swap(true)
         object = detach
         SystemError.translate { object.close } if object.responds_to?(:close)
       rescue SystemError

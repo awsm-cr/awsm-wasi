@@ -59,8 +59,11 @@ module Awsm::WASI::Streams
       CHUNK.to_u64
     end
 
+    # Does not leave bytes in a buffer of the host, since guests rely on output
+    # being visible at once.
     def write(bytes : Bytes) : Nil
       SystemError.translate { @io.try(&.write(bytes)) }
+      flush
     end
 
     def flush : Nil
@@ -76,6 +79,7 @@ module Awsm::WASI::Streams
   class FileOutput < Output
     def initialize(@descriptor : FS::Descriptor, @offset : UInt64?)
       @descriptor.writable_file
+      @descriptor.retain
     end
 
     def ready? : Bool
@@ -95,6 +99,7 @@ module Awsm::WASI::Streams
     end
 
     def close : Nil
+      @descriptor.close
     end
   end
 

@@ -30,6 +30,7 @@ module Awsm::WASI
     class FileInput < Input
       def initialize(@descriptor : FS::Descriptor, @offset : UInt64)
         @descriptor.readable_file
+        @descriptor.retain
       end
 
       def ready? : Bool
@@ -40,8 +41,8 @@ module Awsm::WASI
         @descriptor.read(slice, @offset).tap { |count| @offset += count }
       end
 
-      # The file belongs to its descriptor.
       def close : Nil
+        @descriptor.close
       end
     end
   end

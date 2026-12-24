@@ -208,10 +208,8 @@ module Awsm::WASI::Preview2
         socket = tcp(call).socket.try_accept || raise SystemError.new(ErrorCode::Again)
         V.tuple(Resources::TCP_SOCKET.own(call.host, TCPSocket.new(socket)), *streams(call.host, socket))
       end
-      definition.fallible("[method]tcp-socket.local-address") { |call| Bindings::SocketInterfaces.address(tcp(call).socket.local_address) }
-      definition.fallible("[method]tcp-socket.remote-address") { |call| Bindings::SocketInterfaces.address(tcp(call).socket.remote_address) }
+      Bindings::SocketInterfaces.addresses(definition, "tcp-socket", "") { |call| tcp(call).socket.as(Sockets::TCPSocket | Sockets::UDPSocket) }
       definition.func("[method]tcp-socket.is-listening") { |call| tcp(call).socket.listening? }
-      definition.func("[method]tcp-socket.address-family") { |call| Bindings::SocketInterfaces.family(tcp(call).socket.family) }
       definition.func("[method]tcp-socket.subscribe") { |call| Resources::POLLABLE.own(call.host, tcp(call).as(Pollable)) }
       definition.fallible("[method]tcp-socket.shutdown") do |call|
         socket = tcp(call).socket
@@ -274,9 +272,7 @@ module Awsm::WASI::Preview2
           Resources::INCOMING.own(call.host, DatagramStream.new(socket)),
           Resources::OUTGOING.own(call.host, DatagramStream.new(socket)))
       end
-      definition.fallible("[method]udp-socket.local-address") { |call| Bindings::SocketInterfaces.address(udp(call).socket.local_address) }
-      definition.fallible("[method]udp-socket.remote-address") { |call| Bindings::SocketInterfaces.address(udp(call).socket.remote_address) }
-      definition.func("[method]udp-socket.address-family") { |call| Bindings::SocketInterfaces.family(udp(call).socket.family) }
+      Bindings::SocketInterfaces.addresses(definition, "udp-socket", "") { |call| udp(call).socket.as(Sockets::TCPSocket | Sockets::UDPSocket) }
       definition.func("[method]udp-socket.subscribe") { |call| Resources::POLLABLE.own(call.host, ReadyPollable.new.as(Pollable)) }
       Bindings::SocketInterfaces.udp_options(definition, "") { |call| udp(call).socket }
       datagrams(definition)

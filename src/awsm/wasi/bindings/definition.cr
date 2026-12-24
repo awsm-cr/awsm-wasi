@@ -41,6 +41,10 @@ module Awsm::WASI
         @args[index].as(Component::Values::List)
       end
 
+      def reader(index : Int32) : Component::StreamReader
+        @args[index].as(Component::StreamReader)
+      end
+
       # The value of an `option`.
       def option(index : Int32) : Value?
         @args[index].as(Component::Values::Option).value

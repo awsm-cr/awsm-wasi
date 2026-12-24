@@ -105,6 +105,13 @@ module Awsm::WASI::Bindings
       end
     end
 
+    # The parts of `udp-socket` and `tcp-socket` that tell addresses.
+    def addresses(definition : Definition, noun : String, getter : String, &socket : Call -> Sockets::TCPSocket | Sockets::UDPSocket) : Nil
+      definition.fallible("[method]#{noun}.#{getter}local-address") { |call| address(socket.call(call).local_address) }
+      definition.fallible("[method]#{noun}.#{getter}remote-address") { |call| address(socket.call(call).remote_address) }
+      definition.func("[method]#{noun}.#{getter}address-family") { |call| family(socket.call(call).family) }
+    end
+
     # The options of a UDP socket.
     def udp_options(definition : Definition, getter : String, &socket : Call -> Sockets::UDPSocket) : Nil
       # Named here because the compiler does not see a block used only by macros.

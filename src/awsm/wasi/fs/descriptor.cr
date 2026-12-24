@@ -1,10 +1,13 @@
 require "digest/sha256"
+require "../shared"
 require "./paths"
 
 module Awsm::WASI::FS
   # An open file or directory as component guests see it. Its *access* can only
   # shrink on the way from a directory to what is opened beneath it.
   class Descriptor
+    include Shared
+
     # The `descriptor-flags`, in WIT order.
     @[Flags]
     enum Access : UInt8
@@ -63,7 +66,8 @@ module Awsm::WASI::FS
       digest(stat_at(path, follow))
     end
 
-    def close : Nil
+    # :nodoc:
+    def dispose : Nil
       @node.close
     end
 

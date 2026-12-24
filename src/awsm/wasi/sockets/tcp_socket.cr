@@ -1,5 +1,6 @@
 require "../streams/input_source"
 require "../streams/output"
+require "../shared"
 require "./address"
 require "./tcp_acceptor"
 require "./tcp_backend"
@@ -7,6 +8,8 @@ require "./tcp_backend"
 module Awsm::WASI::Sockets
   # A TCP socket as component guests see it, on a `VSock` network.
   class TCPSocket
+    include Shared
+
     # Settings a guest can choose at any time. They are applied as far as the
     # network and the operating system support them.
     class Options
@@ -133,7 +136,7 @@ module Awsm::WASI::Sockets
       connected(connection)
     rescue ex : SystemError
       # A socket that failed to connect cannot be used again.
-      close if @state.connecting?
+      dispose if @state.connecting?
       raise ex
     end
 
@@ -210,7 +213,8 @@ module Awsm::WASI::Sockets
     private LINGER = 5.seconds
 
     # Closes the socket once written data was sent, for at most a few seconds.
-    def close : Nil
+    # :nodoc:
+    def dispose : Nil
       return if @state.closed?
       @state = State::Closed
       @acceptor.try(&.close)

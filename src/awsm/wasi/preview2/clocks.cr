@@ -9,6 +9,7 @@ module Awsm::WASI::Preview2
     def define(linker : Component::Linker) : Nil
       linker.interface("wasi:clocks/monotonic-clock@#{VERSION}") { |interface| monotonic(Bindings::Definition.new(interface)) }
       linker.interface("wasi:clocks/wall-clock@#{VERSION}") { |interface| wall(Bindings::Definition.new(interface)) }
+      linker.interface("wasi:clocks/timezone@#{VERSION}") { |interface| timezone(Bindings::Definition.new(interface)) }
     end
 
     private def monotonic(definition) : Nil
@@ -31,6 +32,14 @@ module Awsm::WASI::Preview2
         datetime(Math.max(nanoseconds, 0_i128))
       end
       definition.func("resolution") { |_call| datetime(1000_i128) }
+    end
+
+    # The host's timezone is not revealed. WASI wants UTC in this case.
+    private def timezone(definition) : Nil
+      definition.func("display") do |_call|
+        V.record({"utc-offset" => 0, "name" => "UTC", "in-daylight-saving-time" => false} of String => Value)
+      end
+      definition.func("utc-offset") { |_call| 0 }
     end
 
     private def now(host : Host) : UInt64
