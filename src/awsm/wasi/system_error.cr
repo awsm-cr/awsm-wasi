@@ -89,9 +89,15 @@ module Awsm::WASI
       when File::AlreadyExistsError then ErrorCode::Exist
       when ::Socket::ConnectError   then from_os_error(ex) || ErrorCode::ConnectionRefused
       when ::Socket::BindError      then from_os_error(ex) || ErrorCode::AddressInUse
-      when ::IO::Error              then from_os_error(ex) || ErrorCode::Io
+      when ::IO::Error              then from_os_error(ex) || from_memory_network(ex) || ErrorCode::Io
       else                               ErrorCode::Io
       end
+    end
+
+    # vsock's in-memory network refuses connections with a plain `IO::Error`
+    # that only its message tells apart.
+    private def self.from_memory_network(ex : ::IO::Error) : ErrorCode?
+      ErrorCode::ConnectionRefused if ex.message.try(&.starts_with?("Connection refused"))
     end
 
     private def self.from_os_error(ex : ::IO::Error) : ErrorCode?
