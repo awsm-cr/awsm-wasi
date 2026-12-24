@@ -1,4 +1,4 @@
-require "../fs/path_resolver"
+require "../fs/paths"
 require "./context"
 require "./guest_memory"
 require "./calls/environment"
