@@ -1,13 +1,12 @@
-require "./poll"
-require "../system_error"
+require "./input"
 
 module Awsm::WASI
   # Adds readiness and non-blocking reads to any `::IO`.
   #
   # A fiber fetches one chunk at a time, and only once someone asked for data,
-  # so at most `CHUNK` bytes are read ahead of the guest.
-  class InputSource < Pollable
-    CHUNK = 65_536
+  # so at most `Streams::CHUNK` bytes are read ahead of the guest.
+  class InputSource < Streams::Input
+    private CHUNK = Streams::CHUNK
 
     getter signal : Signal = Signal.new
 

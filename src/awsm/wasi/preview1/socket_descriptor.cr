@@ -16,7 +16,7 @@ module Awsm::WASI::Preview1
 
     # Waits for a connection, or fails with `Again` when non-blocking.
     def accept(flags : DescriptorFlags) : ConnectionDescriptor
-      socket = self.flags.nonblock? ? @acceptor.try_accept : @acceptor.accept
+      socket = self.flags.nonblock? ? @acceptor.try_take : @acceptor.take
       raise CallError.new(Errno::Again) unless socket
       ConnectionDescriptor.new(socket, inheriting, flags)
     end

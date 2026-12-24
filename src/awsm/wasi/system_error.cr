@@ -22,6 +22,7 @@ module Awsm::WASI
     Interrupted
     Invalid
     InvalidSeek
+    InvalidState
     Io
     IsDirectory
     Loop
@@ -31,6 +32,7 @@ module Awsm::WASI
     NoDevice
     NoEntry
     NoMemory
+    NoOperation
     NoSpace
     NotConnected
     NotDirectory

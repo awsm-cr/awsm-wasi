@@ -104,6 +104,7 @@ module Awsm::WASI::Preview1
       in .interrupted?           then Interrupted
       in .invalid?               then Invalid
       in .invalid_seek?          then InvalidSeek
+      in .invalid_state?         then Invalid
       in .io?                    then Io
       in .is_directory?          then IsDirectory
       in .loop?                  then Loop
@@ -113,6 +114,7 @@ module Awsm::WASI::Preview1
       in .no_device?             then NoDevice
       in .no_entry?              then NoEntry
       in .no_memory?             then NoMemory
+      in .no_operation?          then Invalid
       in .no_space?              then NoSpace
       in .not_connected?         then NotConnected
       in .not_directory?         then NotDirectory
