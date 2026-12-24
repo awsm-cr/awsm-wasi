@@ -1,5 +1,8 @@
 # awsm-wasi
 
+> [!WARNING]
+> **Experimental.** WASI Preview 1 is incomplete and is **not a security sandbox** yet. WASI 0.2 and 0.3 cannot be used by a guest yet. **Do not run untrusted WebAssembly with it.**
+
 [![CI](https://github.com/awsm-cr/awsm-wasi/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wasi/actions/workflows/ci.yml)
 
 Virtualized **WASI Preview 1**, **WASI Preview 2**, and **WASI Preview 3** (async `stream<T>` / `future<T>`) implementations for Crystal.
