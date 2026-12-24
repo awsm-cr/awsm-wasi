@@ -88,7 +88,7 @@ module Awsm::WASI::FS
       raise SystemError.new(ErrorCode::NameTooLong) if path.bytesize > MAX_PATH_BYTES
       raise SystemError.new(ErrorCode::IllegalByteSequence) unless path.valid_encoding?
       raise SystemError.new(ErrorCode::Invalid, "path contains NUL") if path.to_slice.includes?(0_u8)
-      raise SystemError.new(ErrorCode::NotCapable, "absolute path") if path.starts_with?('/')
+      raise SystemError.new(ErrorCode::NotPermitted, "absolute path") if path.starts_with?('/')
     end
 
     private def self.expand(pending : Deque(String), target : String) : Nil
@@ -105,7 +105,7 @@ module Awsm::WASI::FS
     end
 
     private def self.leave(stack : DirectoryStack) : Nil
-      directory = stack.pop? || raise SystemError.new(ErrorCode::NotCapable, "path escapes its base directory")
+      directory = stack.pop? || raise SystemError.new(ErrorCode::NotPermitted, "path escapes its base directory")
       directory.close
     end
 

@@ -40,23 +40,23 @@ describe "preview1 containment" do
       File.symlink("..", "#{outer}/box/up")
       escapes = ["#{outer}/secret", "/secret", "../secret", "sub/../../secret", "up/secret", "up/box/file"]
       (escapes + ["absolute", "relative"]).each do |path|
-        guest.open(path).should eq Errno::NotCapable
-        guest.call("path_filestat_get", 3, 1, path, 0).should eq Errno::NotCapable
-        guest.call("path_filestat_set_times", 3, 1, path, 0, 0, 5).should eq Errno::NotCapable
-        guest.call("path_link", 3, 1, path, 3, "stolen").should eq Errno::NotCapable
+        guest.open(path).should eq Errno::NotPermitted
+        guest.call("path_filestat_get", 3, 1, path, 0).should eq Errno::NotPermitted
+        guest.call("path_filestat_set_times", 3, 1, path, 0, 0, 5).should eq Errno::NotPermitted
+        guest.call("path_link", 3, 1, path, 3, "stolen").should eq Errno::NotPermitted
       end
       escapes.each do |path|
-        guest.open(path, oflags: 1).should eq Errno::NotCapable
-        guest.call("path_create_directory", 3, path).should eq Errno::NotCapable
-        guest.call("path_link", 3, 0, "file", 3, path).should eq Errno::NotCapable
-        guest.call("path_readlink", 3, path, 0, 64, 64).should eq Errno::NotCapable
-        guest.call("path_remove_directory", 3, path).should eq Errno::NotCapable
-        guest.call("path_rename", 3, path, 3, "stolen").should eq Errno::NotCapable
-        guest.call("path_rename", 3, "file", 3, path).should eq Errno::NotCapable
-        guest.call("path_symlink", "x", 3, path).should eq Errno::NotCapable
-        guest.call("path_unlink_file", 3, path).should eq Errno::NotCapable
+        guest.open(path, oflags: 1).should eq Errno::NotPermitted
+        guest.call("path_create_directory", 3, path).should eq Errno::NotPermitted
+        guest.call("path_link", 3, 0, "file", 3, path).should eq Errno::NotPermitted
+        guest.call("path_readlink", 3, path, 0, 64, 64).should eq Errno::NotPermitted
+        guest.call("path_remove_directory", 3, path).should eq Errno::NotPermitted
+        guest.call("path_rename", 3, path, 3, "stolen").should eq Errno::NotPermitted
+        guest.call("path_rename", 3, "file", 3, path).should eq Errno::NotPermitted
+        guest.call("path_symlink", "x", 3, path).should eq Errno::NotPermitted
+        guest.call("path_unlink_file", 3, path).should eq Errno::NotPermitted
       end
-      guest.open("dangling", oflags: 1).should eq Errno::NotCapable
+      guest.open("dangling", oflags: 1).should eq Errno::NotPermitted
       Dir.children(outer).sort.should eq ["box", "other", "secret"]
       Dir.children("#{outer}/box").should_not contain("stolen")
       File.read("#{outer}/secret").should eq "secret"
@@ -67,10 +67,10 @@ describe "preview1 containment" do
   it "neither creates nor reveals absolute link targets" do
     with_guest do |outer, guest|
       File.symlink("#{outer}/secret", "#{outer}/box/absolute")
-      guest.call("path_symlink", "#{outer}/secret", 3, "mine").should eq Errno::NotCapable
-      guest.call("path_readlink", 3, "absolute", 0, 64, 64).should eq Errno::NotCapable
+      guest.call("path_symlink", "#{outer}/secret", 3, "mine").should eq Errno::NotPermitted
+      guest.call("path_readlink", 3, "absolute", 0, 64, 64).should eq Errno::NotPermitted
       guest.call("path_symlink", "../secret", 3, "mine").should eq Errno::Success
-      guest.open("mine").should eq Errno::NotCapable
+      guest.open("mine").should eq Errno::NotPermitted
     end
   end
 

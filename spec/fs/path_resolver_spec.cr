@@ -42,12 +42,12 @@ describe FS::PathResolver do
 
   it "refuses to leave the base directory" do
     with_sandbox do |outer, box|
-      lookup(box, "#{outer}/secret").should eq Code::NotCapable
-      lookup(box, "/file").should eq Code::NotCapable
-      lookup(box, "..").should eq Code::NotCapable
-      lookup(box, "../secret").should eq Code::NotCapable
-      lookup(box, "../box/file").should eq Code::NotCapable
-      lookup(box, "sub/../../secret").should eq Code::NotCapable
+      lookup(box, "#{outer}/secret").should eq Code::NotPermitted
+      lookup(box, "/file").should eq Code::NotPermitted
+      lookup(box, "..").should eq Code::NotPermitted
+      lookup(box, "../secret").should eq Code::NotPermitted
+      lookup(box, "../box/file").should eq Code::NotPermitted
+      lookup(box, "sub/../../secret").should eq Code::NotPermitted
     end
   end
 
@@ -59,14 +59,14 @@ describe FS::PathResolver do
       File.symlink("../..", "#{outer}/box/sub/out")
       File.symlink("../nowhere", "#{outer}/box/dangling")
       File.symlink("sub/deep", "#{outer}/box/inside")
-      lookup(box, "absolute").should eq Code::NotCapable
-      lookup(box, "relative").should eq Code::NotCapable
-      lookup(box, "dangling").should eq Code::NotCapable
-      lookup(box, "sub/out/secret").should eq Code::NotCapable
+      lookup(box, "absolute").should eq Code::NotPermitted
+      lookup(box, "relative").should eq Code::NotPermitted
+      lookup(box, "dangling").should eq Code::NotPermitted
+      lookup(box, "sub/out/secret").should eq Code::NotPermitted
       lookup(box, "sub/up/file").should eq({"file", false})
       lookup(box, "inside/../../file").should eq({"file", false})
       lookup(box, "relative", follow: false).should eq({"relative", false})
-      lookup(box, "relative/", follow: false).should eq Code::NotCapable
+      lookup(box, "relative/", follow: false).should eq Code::NotPermitted
     end
   end
 

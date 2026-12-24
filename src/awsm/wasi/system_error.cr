@@ -32,7 +32,6 @@ module Awsm::WASI
     NoEntry
     NoMemory
     NoSpace
-    NotCapable
     NotConnected
     NotDirectory
     NotEmpty

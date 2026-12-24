@@ -114,7 +114,6 @@ module Awsm::WASI::Preview1
       in .no_entry?              then NoEntry
       in .no_memory?             then NoMemory
       in .no_space?              then NoSpace
-      in .not_capable?           then NotCapable
       in .not_connected?         then NotConnected
       in .not_directory?         then NotDirectory
       in .not_empty?             then NotEmpty

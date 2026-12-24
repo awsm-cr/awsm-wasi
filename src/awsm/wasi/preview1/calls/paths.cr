@@ -78,7 +78,7 @@ module Awsm::WASI::Preview1
         target.stat if target.must_be_directory
         link = target.parent.readlink(target.name!)
         # An absolute target describes the host, not the sandbox.
-        raise CallError.new(Errno::NotCapable) if link.starts_with?('/')
+        raise CallError.new(Errno::NotPermitted) if link.starts_with?('/')
         part = link.to_slice[0, Math.min(link.bytesize, buffer_len)]
         memory.write(buffer, part)
         memory.write(used, part.size.to_u32)
