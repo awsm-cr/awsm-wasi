@@ -22,11 +22,8 @@ module Awsm::WASI::Preview3
     private def monotonic(definition) : Nil
       definition.func("now") { |call| now(call.host) }
       definition.func("get-resolution") { |_call| 1_u64 }
-      definition.waiting("wait-for") { |call| wait(call, call.u64(0)) }
-      definition.waiting("wait-until") do |call|
-        target, current = call.u64(0), now(call.host)
-        wait(call, target > current ? target - current : 0_u64)
-      end
+      definition.waiting("wait-for", ->(call : Bindings::Call) { call.u64(0) == 0 }) { |call| wait(call, call.u64(0)) }
+      definition.waiting("wait-until", ->(call : Bindings::Call) { until_instant(call) == 0 }) { |call| wait(call, until_instant(call)) }
     end
 
     private def system(definition) : Nil
@@ -39,6 +36,12 @@ module Awsm::WASI::Preview3
       definition.func("iana-id") { |_call| V.none }
       definition.func("utc-offset") { |_call| V.none }
       definition.func("to-debug-string") { |_call| "unknown" }
+    end
+
+    # Nanoseconds until the instant in the first argument, 0 if it has passed.
+    private def until_instant(call : Bindings::Call) : UInt64
+      target, current = call.u64(0), now(call.host)
+      target > current ? target - current : 0_u64
     end
 
     private def now(host : Host) : UInt64

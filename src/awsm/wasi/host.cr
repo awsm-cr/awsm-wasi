@@ -59,7 +59,13 @@ module Awsm::WASI
       handles = @lock.write { @handles.to_a.tap { @handles.clear } }
       handles.each(&.close)
       @stdin.close
-      Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + LINGER)] of Pollable)
+      settle(LINGER)
+    end
+
+    # Waits until no transfer is running, for at most *limit*.
+    # :nodoc:
+    def settle(limit : Time::Span) : Nil
+      Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + limit)] of Pollable)
     end
 
     # Runs a transfer between the guest and the host on a fiber of its own.

@@ -146,7 +146,7 @@ module Awsm::WASI::Bindings
       definition.fallible("[method]descriptor.advise") { |call| kind.get(call[0]).advise }
       definition.fallible("[method]descriptor.sync-data") { |call| kind.get(call[0]).sync(data_only: true) }
       definition.fallible("[method]descriptor.sync") { |call| kind.get(call[0]).sync }
-      definition.fallible("[method]descriptor.get-flags") { |call| codec.flags(kind.get(call[0]).access) }
+      definition.fallible("[method]descriptor.get-flags") { |call| codec.flags(kind.get(call[0]).flags) }
       definition.fallible("[method]descriptor.get-type") { |call| codec.type(kind.get(call[0]).type) }
       definition.fallible("[method]descriptor.stat") { |call| codec.stat(kind.get(call[0]).stat) }
       definition.fallible("[method]descriptor.metadata-hash") { |call| codec.hash(kind.get(call[0]).metadata_hash) }

@@ -28,9 +28,15 @@ module Awsm::WASI::FS
       Truncate
     end
 
+    # What the descriptor allows.
     getter access : Access
 
-    def initialize(@node : File | Directory, @access : Access)
+    # What was asked for when it was opened.
+    getter flags : Access
+
+    def initialize(@node : File | Directory, access : Access, flags : Access = access)
+      @access = access
+      @flags = flags
     end
 
     def type : FileType
@@ -151,7 +157,7 @@ module Awsm::WASI::FS
       # Guests, like Rust's standard library, change directories that they opened
       # for reading only, so what a directory allows depends on its parent.
       granted |= node.is_a?(Directory) ? access & Access::MutateDirectory : requested & Access::Write
-      Descriptor.new(node, granted)
+      Descriptor.new(node, granted, requested & granted)
     end
 
     def create_directory_at(path : String) : Nil
@@ -188,7 +194,7 @@ module Awsm::WASI::FS
 
     private def require_mutable : Nil
       return mutable_directory && nil if @node.is_a?(Directory)
-      writable_file && nil
+      raise SystemError.new(ErrorCode::NotPermitted) unless access.write?
     end
 
     private def directory : Directory

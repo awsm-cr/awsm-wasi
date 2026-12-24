@@ -77,9 +77,12 @@ module Awsm::WASI
       end
 
       # A function that may wait, during which other tasks of the guest proceed
-      # if it is imported as `async`.
-      def waiting(name : String, &body : Body) : Nil
-        @interface.concurrent_func(name) { |caller, args| SystemError.translate { body.call(Call.new(caller, args)) } }
+      # if it is imported as `async`. *immediate* tells for which calls it does not.
+      def waiting(name : String, immediate : (Call -> Bool)? = nil, &body : Body) : Nil
+        check = immediate.try do |block|
+          ->(caller : Component::Caller, args : Array(Value)) { block.call(Call.new(caller, args)) }
+        end
+        @interface.concurrent_func(name, immediate: check) { |caller, args| SystemError.translate { body.call(Call.new(caller, args)) } }
       end
 
       # Like `#func`, returning the block's value as the `ok` of a `result` and
