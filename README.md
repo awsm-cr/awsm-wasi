@@ -1,34 +1,19 @@
 # awsm-wasi
 
 > [!WARNING]
-> **Experimental.** WASI Preview 1 is incomplete and is **not a security sandbox** yet. WASI 0.2 and 0.3 cannot be used by a guest yet. **Do not run untrusted WebAssembly with it.**
+> **Experimental.** WASI Preview 1 is new and unaudited; do not rely on it as a security sandbox yet. WASI 0.2 and 0.3 cannot be used by a guest yet. **Do not run untrusted WebAssembly with it.**
 
 [![CI](https://github.com/awsm-cr/awsm-wasi/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wasi/actions/workflows/ci.yml)
 
-Virtualized **WASI Preview 1**, **WASI Preview 2**, and **WASI Preview 3** (async `stream<T>` / `future<T>`) implementations for Crystal.
+WASI host functions for [`awsm-runtime`](https://github.com/awsm-cr/awsm-runtime) guests. Files and sockets are capabilities: a guest reaches only the directories and networks its configuration grants.
 
-All filesystem and network I/O is fully contained through [`vfs`](https://github.com/virtual-io-cr/vfs) and [`vsock`](https://github.com/virtual-io-cr/vsock), enabling hermetic in-memory sandboxes, root-jailed host directories, or filtered/monitored networking with zero OS-level leaks and full Crystal Fiber compatibility.
-
-## Features & Capabilities
-
-- **WASI Preview 1 (`Awsm::WASI::Preview1`)**:
-  - Core `wasi_snapshot_preview1` linear-memory syscalls: CLI (`args_get`, `args_sizes_get`, `environ_get`, `environ_sizes_get`, `proc_exit`), filesystem (`fd_read`, `fd_write`, `fd_seek`, `fd_close`, `fd_prestat_get`, `path_open`, `path_filestat_get`, `path_create_directory`, `path_unlink_file`, `path_rename`, etc.), clocks, and random
-- **WASI Preview 2 (`Awsm::WASI::Preview2`)**:
-  - Component Model interfaces: `wasi:cli/*` (`stdin`, `stdout`, `stderr`, `environment`, `exit`), `wasi:io/streams`, `wasi:io/poll`, `wasi:clocks/{monotonic-clock,wall-clock}`, `wasi:random/random`, `wasi:filesystem/types`, and `wasi:sockets/{network,tcp,udp,ip-name-lookup}`
-  - Fluent builder API (`WASI::Preview2::Context.build`)
-- **WASI Preview 3 (`Awsm::WASI::Preview3`)**:
-  - Async Component Model interfaces built on `AsyncStream` / `AsyncFuture`:
-    - `wasi:clocks@0.3.0` (`wait-for`, `wait-until` using non-blocking Fiber sleep)
-    - `wasi:random@0.3.0` (CSPRNG via `Random::Secure`)
-    - `wasi:cli@0.3.0` (async `stdin`/`stdout`/`stderr` streams)
-    - `wasi:filesystem@0.3.0` (async `read-via-stream` / `write-via-stream` backed by `VFS`)
-    - `wasi:sockets@0.3.0` (async TCP `listen`/`connect`/`send`/`receive` backed by `VSock`)
-- **Thread/Fiber-Safe Resource Management**:
-  - `ResourceTable(T)` synchronized with `Sync::RWLock` for `-Dmt` multi-threading safety
+| Interface | State |
+| --- | --- |
+| Preview 1 (`wasi_snapshot_preview1`) | All 46 functions |
+| `wasi_unstable` | All 45 functions |
+| WASI 0.2 and 0.3 | Not available yet; they need component instantiation in `awsm-component-runtime` |
 
 ## Installation
-
-Add `awsm-wasi` to your `shard.yml`:
 
 ```yaml
 dependencies:
@@ -36,58 +21,50 @@ dependencies:
     github: awsm-cr/awsm-wasi
 ```
 
-Run `shards install`.
-
 ## Usage
 
-### Hermetic WASI 0.3 Sandbox (In-Memory VFS + VSock)
-
 ```crystal
 require "awsm-wasi"
+require "awsm-wasm"
 
-ctx = Awsm::WASI::Preview3::Context.build
-  .memory_vfs
-  .memory_sockets
-  .args(["my-app", "--mode=sandbox"])
-  .env({"APP_ENV" => "production"})
-  .build
+config = Awsm::WASI::Config.new
+config.args = ["guest"]
+config.stdout = STDOUT
+config.preopen("/scratch", vfs: VFS.memory)
 
-# Write and read via async WASI 0.3 filesystem streams (never touches host disk)
-root = ctx.preopen_root
-data = Awsm::Component::AsyncRuntime::AsyncStream(UInt8).from_bytes("sandboxed!".to_slice)
-root.write_via_stream("/hello.txt", data).unwrap
-read_stream, _done = root.read_via_stream("/hello.txt")
-puts String.new(read_stream.collect_bytes) # => "sandboxed!"
+context = Awsm::WASI::Preview1::Context.new(config)
+linker = Awsm::Runtime::Linker.new
+Awsm::WASI::Preview1.link(linker, context)
+
+mod = Awsm::Binary::Parser.parse(File.read("program.wasm").to_slice)
+begin
+  linker.instantiate(Awsm::Runtime::Store.new, mod).call("_start", [] of Awsm::Value)
+rescue exit : Awsm::WASI::Exit
+  puts "exit code: #{exit.code}"
+ensure
+  context.close
+end
 ```
 
-### Root-Jailed Host Directory + Filtered Networking
+`Awsm::Engine` in [`awsm`](https://github.com/awsm-cr/awsm) wraps these steps and validates the module first.
 
-```crystal
-require "awsm-wasi"
+## Sandbox
 
-jailed_fs = VFS.local("/srv/sandbox/tenant-1") # blocks '..' & symlink escapes
+- A new `Config` grants nothing: no arguments, environment, directories or networks, an empty stdin and discarded output.
+- Paths are resolved one component at a time beneath the directory they are given for. `..`, absolute paths and symlinks cannot leave it, and host directories are walked with `openat` and `O_NOFOLLOW`, so a concurrent rename cannot either.
+- `preopen(path, host: ...)` grants a host directory, `preopen(path, vfs: ...)` a directory of any [`vfs`](https://github.com/virtual-io-cr/vfs) filesystem. `read_only: true` withholds every right that changes files.
+- Sockets go through the [`vsock`](https://github.com/virtual-io-cr/vsock) networks in the configuration.
+- Open descriptors are limited by `max_descriptors`, and no guest-chosen length is allocated in one piece.
 
-tcp = VSock::TCP::Network.new(
-  VSock::TCP::Providers::Filtering.new(VSock::TCP::Providers::System.new) do |rules|
-    rules.block_private_networks!
-    rules.allow_only_hosts("api.example.com")
-    rules.allow_only_ports(443)
-  end
-)
-
-ctx = Awsm::WASI::Preview3::Context.build
-  .vfs(jailed_fs)
-  .tcp(tcp)
-  .build
-```
-
-## Development & Testing
+## Development
 
 ```bash
 crystal spec
 crystal spec -Dmt
 crystal tool format --check
 ```
+
+The official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) runs against this shard in [`awsm-cli`](https://github.com/awsm-cr/awsm-cli/tree/main/conformance/wasi).
 
 ## License
 
