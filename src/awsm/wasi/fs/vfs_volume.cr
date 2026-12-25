@@ -68,21 +68,38 @@ module Awsm::WASI::FS
     # Renames *from* to *to*, carrying open files at or below *from* along.
     def rename(from : String, to : String) : Nil
       moved = @open_files.select { |path, _| path == from || path.starts_with?("#{from}/") }
-      moved.each_value(&.suspend)
-      begin
+      while_closed(moved.values) do
         @provider.rename(from, to)
+        forget(to)
+        moved.each do |path, node|
+          @open_files.delete(path)
+          renamed = to + path[from.size..]
+          node.path = renamed
+          @open_files[renamed] = node
+        end
+      end
+    end
+
+    # Yields with the handles of *nodes* closed. Reopens every one of them, even
+    # if others fail, and raises the first error.
+    private def while_closed(nodes : Array(VFSNode), & : ->) : Nil
+      suspended = 0
+      failure = nil
+      begin
+        nodes.each do |node|
+          suspended += 1
+          node.suspend
+        end
+        yield
       rescue ex
-        moved.each_value(&.resume)
-        raise ex
+        failure = ex
       end
-      forget(to)
-      moved.each do |path, node|
-        @open_files.delete(path)
-        renamed = to + path[from.size..]
-        node.path = renamed
-        @open_files[renamed] = node
+      nodes.first(suspended).each do |node|
         node.resume
+      rescue ex
+        failure ||= ex
       end
+      raise failure if failure
     end
 
     def metadata(path : String) : Metadata

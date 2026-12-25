@@ -64,17 +64,21 @@ module Awsm::WASI::FS
       end
     end
 
-    # Closes the handle around a rename; `#resume` reopens it at the new path.
+    # Closes the handle around a rename. Whoever uses the file waits until
+    # `#resume`, which must follow even if this raises.
     def suspend : Nil
-      @lock.write do
-        @io.try(&.close)
-        @io = nil
-        @dirty = false
-      end
+      @lock.lock_write
+      @io.try(&.close)
+    ensure
+      @io = nil
+      @dirty = false
     end
 
+    # Reopens the handle, at the path the file has now.
     def resume : Nil
-      @lock.write { open }
+      open
+    ensure
+      @lock.unlock_write
     end
 
     def read(buffer : Bytes, offset : UInt64) : Int32
