@@ -30,7 +30,8 @@ module Awsm::WASI::Sockets
 
   # :nodoc:
   class SystemUDPBackend < UDPBackend
-    def initialize(address : ::Socket::IPAddress)
+    def initialize(@bound : ::Socket::IPAddress)
+      address = @bound
       @socket = SystemUDPSocket.new(address.family)
       @connected = false
       begin
@@ -49,9 +50,12 @@ module Awsm::WASI::Sockets
       @connected = true
     end
 
+    # The socket stays bound, but Linux gives up a port that it chose itself.
     def disconnect : Nil
+      port = local_address.port
       @socket.disconnect
       @connected = false
+      @socket.bind(::Socket::IPAddress.new(@bound.address, port)) if local_address.port == 0
     end
 
     def local_address : ::Socket::IPAddress
