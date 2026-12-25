@@ -61,12 +61,12 @@ module Awsm::WASI::Bindings
 
     # A new socket of the family *value* on the granted network.
     def tcp_socket(host : Host, value : Value) : Sockets::TCPSocket
-      Sockets::TCPSocket.new(granted(host.config.tcp), family(value))
+      Sockets::TCPSocket.new(granted(host.config.tcp), family(value), host.config.allow_listen?)
     end
 
     # :ditto:
     def udp_socket(host : Host, value : Value) : Sockets::UDPSocket
-      Sockets::UDPSocket.new(granted(host.config.udp), family(value))
+      Sockets::UDPSocket.new(granted(host.config.udp), family(value), host.config.allow_listen?)
     end
 
     private def granted(network : T?) : T forall T

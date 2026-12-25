@@ -43,8 +43,17 @@ module Awsm::WASI
     property tcp : VSock::TCP::Network?
     property udp : VSock::UDP::Network?
 
+    # Whether sockets of components may wait for whoever contacts them: listen for
+    # TCP connections, or be bound to a certain address or UDP port. Connecting
+    # needs a network only.
+    property? allow_listen : Bool = true
+
     # Wall clock shown to the guest.
     property wall_clock : -> Time = -> { Time.utc }
+
+    # Monotonic clock shown to the guest, which must never go back. nil is the time
+    # since the guest started. Waiting takes real time in any case.
+    property monotonic_clock : (-> Time::Span)?
 
     # Sources of random bytes. Only *secure_random* backs cryptographic calls.
     property secure_random : Random = Random::Secure
@@ -74,6 +83,12 @@ module Awsm::WASI
     def listen(server : VSock::TCP::Server) : self
       @listeners << server
       self
+    end
+
+    # :nodoc:
+    # Nanoseconds on the monotonic clock of a guest that started at *started*.
+    def monotonic_time(started : Time::Instant) : UInt64
+      (@monotonic_clock.try(&.call) || Time.instant - started).total_nanoseconds.to_u64
     end
 
     # Raises `ArgumentError` for arguments or variables no guest could receive.

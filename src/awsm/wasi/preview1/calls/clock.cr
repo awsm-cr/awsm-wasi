@@ -32,7 +32,7 @@ module Awsm::WASI::Preview1
         raise CallError.new(Errno::Overflow) unless 0 <= nanoseconds <= UInt64::MAX
         nanoseconds.to_u64
       else
-        (Time.instant - context.started).total_nanoseconds.to_u64
+        context.config.monotonic_time(context.started)
       end
     end
   end

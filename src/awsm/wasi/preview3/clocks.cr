@@ -45,7 +45,7 @@ module Awsm::WASI::Preview3
     end
 
     private def now(host : Host) : UInt64
-      (Time.instant - host.started).total_nanoseconds.to_u64
+      host.config.monotonic_time(host.started)
     end
 
     # How often a waiting call checks whether anyone still waits for it.

@@ -19,8 +19,8 @@ module Awsm::WASI::Sockets
     @remote : ::Socket::IPAddress?
     @closed = false
 
-    # A socket on *network*.
-    def initialize(@network : VSock::UDP::Network, @family : ::Socket::Family)
+    # A socket on *network*. Without *allow_listen* it cannot choose its own address.
+    def initialize(@network : VSock::UDP::Network, @family : ::Socket::Family, @allow_listen : Bool = true)
     end
 
     def bound? : Bool
@@ -30,6 +30,9 @@ module Awsm::WASI::Sockets
     def bind(address : ::Socket::IPAddress) : Nil
       Address.check_local(address, family)
       raise SystemError.new(ErrorCode::InvalidState, "already bound") if bound?
+      unless @allow_listen || address == Address.unspecified(family)
+        raise SystemError.new(ErrorCode::Access, "choosing an address is not allowed")
+      end
       open(address)
     end
 

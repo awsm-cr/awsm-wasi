@@ -53,6 +53,23 @@ module Awsm::WASI::Preview2
     Resources::POLLABLE.own(host, Subscription.new(pollable, parent))
   end
 
+  # An `input-stream` that a host can pass to a component's function, which reads
+  # *io* through it. *host* belongs to the component's store.
+  def self.input_stream(host : Host, io : ::IO) : Component::Resource
+    input_stream(host, InputSource.new(io))
+  end
+
+  # An `output-stream` that a host can pass to a component's function, which writes
+  # to *io* through it. *host* belongs to the component's store.
+  #
+  # ```
+  # stream = Awsm::WASI::Preview2.output_stream(host, STDOUT)
+  # instance.call("write-report", stream)
+  # ```
+  def self.output_stream(host : Host, io : ::IO) : Component::Resource
+    output_stream(host, Streams::IOOutput.new(io))
+  end
+
   # :nodoc:
   # Hands an input to the guest.
   def self.input_stream(host : Host, source : Streams::Input) : Component::Resource

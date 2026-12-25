@@ -97,6 +97,19 @@ describe "WASI 0.2 streams" do
   end
 end
 
+describe Awsm::WASI::Preview2 do
+  it "makes streams that a host can pass to a guest" do
+    ComponentGuest.run(2) do |guest|
+      output = IO::Memory.new
+      stream = Awsm::WASI::Preview2.output_stream(guest.host, output)
+      guest.try("streams#[method]output-stream.blocking-write-and-flush", stream.borrow, "out".to_slice).should be_nil
+      output.to_s.should eq "out"
+      stream = Awsm::WASI::Preview2.input_stream(guest.host, IO::Memory.new("in"))
+      guest.try("streams#[method]input-stream.blocking-read", stream.borrow, 9_u64).should eq "in".to_slice
+    end
+  end
+end
+
 describe "wasi:io/poll" do
   it "tells what is ready" do
     with_silent_input(2) do |guest|
@@ -193,6 +206,17 @@ describe "WASI 0.3 streams" do
     ComponentGuest.run(3, config) do |guest|
       8.times { guest.call("stdin#read-via-stream") }
       expect_raises(Awsm::Error::Trap, "too many streams in use") { guest.call("stdin#read-via-stream") }
+    end
+  end
+end
+
+describe "monotonic clocks" do
+  it "start with the guest unless the host has one" do
+    [2, 3].each do |version|
+      ComponentGuest.run(version) { |guest| guest.call("clock#now").as(UInt64).should be < 60_000_000_000 }
+      config = Awsm::WASI::Config.new
+      config.monotonic_clock = -> { 42.hours }
+      ComponentGuest.run(version, config) { |guest| guest.call("clock#now").should eq 151_200_000_000_000_u64 }
     end
   end
 end

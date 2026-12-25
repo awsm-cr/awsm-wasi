@@ -100,19 +100,21 @@ module Awsm::WASI::Sockets
     @input : InputSource?
     @output : Streams::BufferedOutput?
 
-    # A socket on *network*.
-    def initialize(@network : VSock::TCP::Network, @family : ::Socket::Family)
+    # A socket on *network*, which can only connect unless *allow_listen* is set.
+    def initialize(@network : VSock::TCP::Network, @family : ::Socket::Family, @allow_listen : Bool = true)
       @options = Options.new
     end
 
     # An accepted connection.
     protected def initialize(connection : VSock::TCP::Socket, @family, @options : Options)
+      @allow_listen = false
       connected(connection)
     end
 
     def bind(address : ::Socket::IPAddress) : Nil
       Address.check_local(address, family)
       require_state(State::Unbound)
+      raise SystemError.new(ErrorCode::Access, "listening is not allowed") unless @allow_listen
       SystemError.translate { backend.bind(address) }
       @state = State::Bound
     end

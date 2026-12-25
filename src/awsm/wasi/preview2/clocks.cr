@@ -43,7 +43,7 @@ module Awsm::WASI::Preview2
     end
 
     private def now(host : Host) : UInt64
-      (Time.instant - host.started).total_nanoseconds.to_u64
+      host.config.monotonic_time(host.started)
     end
 
     private def datetime(nanoseconds : Int128) : Value
