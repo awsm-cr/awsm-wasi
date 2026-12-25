@@ -232,6 +232,39 @@ describe Awsm::WASI::Preview1 do
     guest.call("clock_res_get", 2, 0).should eq Errno::Invalid
   end
 
+  it "tells time only as exactly as configured" do
+    config = Awsm::WASI::Config.new
+    config.wall_clock = -> { Time.unix_ns(1_234_567_891) }
+    config.monotonic_clock = -> { 987_654_321.nanoseconds }
+    {5_000_u64 => {1_234_565_000, 987_650_000}, 1_000_000_u64 => {1_234_000_000, 987_000_000}, 1_u64 => {1_234_567_891, 987_654_321}}.each do |resolution, times|
+      config.clock_resolution.should eq 5.microseconds if resolution == 5000
+      config.clock_resolution = resolution.to_i64.nanoseconds
+      guest = Preview1Guest.new(config)
+      times.each_with_index do |time, id|
+        guest.call("clock_time_get", id, 1, 0).should eq Errno::Success
+        guest.u64(0).should eq time
+        guest.call("clock_res_get", id, 0).should eq Errno::Success
+        guest.u64(0).should eq resolution
+      end
+    end
+  end
+
+  it "tells after waiting that enough time has passed" do
+    config = Awsm::WASI::Config.new
+    config.clock_resolution = 2.milliseconds
+    guest = Preview1Guest.new(config)
+    now = -> { guest.call("clock_time_get", 1, 0, 0); guest.u64(0) }
+    # Until an instant, and for a duration.
+    {1_u16, 0_u16}.each do |flags|
+      start = now.call
+      guest.poke(0x200 + 16, 1_u32)
+      guest.poke(0x200 + 24, flags == 1 ? start + 3_000_001 : 3_000_001_u64)
+      guest.poke(0x200 + 40, flags)
+      guest.call("poll_oneoff", 0x200, 0x300, 1, 0).should eq Errno::Success
+      now.call.should be >= start + 3_000_001
+    end
+  end
+
   it "refuses to poll an unknown descriptor or nothing at all" do
     guest = Preview1Guest.new
     guest.poke(0x208, 1_u8)

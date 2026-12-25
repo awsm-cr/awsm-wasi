@@ -41,11 +41,8 @@ module Awsm::WASI::Preview1
       timeout = memory.read(UInt64, address + 8)
       flags = memory.read(UInt16, address + 24)
       raise CallError.new(Errno::Invalid) if flags > 1
-      if flags == 1
-        current = now(clock)
-        timeout = timeout > current ? timeout - current : 0_u64
-      end
-      DeadlinePollable.after(timeout)
+      config = context.config
+      DeadlinePollable.after(flags == 1 ? config.time_until(timeout, now(clock)) : config.round_up(timeout))
     end
 
     private def encode_event(subscription : Subscription) : Bytes

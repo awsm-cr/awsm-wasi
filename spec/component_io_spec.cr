@@ -221,6 +221,20 @@ describe "monotonic clocks" do
   end
 end
 
+describe "clocks of components" do
+  it "are only as exact as configured" do
+    [2, 3].each do |version|
+      config = Awsm::WASI::Config.new
+      config.monotonic_clock = -> { 987_654_321.nanoseconds }
+      ComponentGuest.run(version, config) { |guest| guest.call("clock#now").should eq 987_650_000_u64 }
+      config.clock_resolution = 1.millisecond
+      ComponentGuest.run(version, config) { |guest| guest.call("clock#now").should eq 987_000_000_u64 }
+      config.clock_resolution = Time::Span.zero
+      expect_raises(ArgumentError, "clock resolution") { ComponentGuest.new(version, config) }
+    end
+  end
+end
+
 describe "WASI 0.3 clocks" do
   it "wait on several fibers at once, bounded in number" do
     config = Awsm::WASI::Config.new

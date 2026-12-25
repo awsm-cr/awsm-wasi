@@ -21,14 +21,14 @@ module Awsm::WASI::Preview3
 
     private def monotonic(definition) : Nil
       definition.func("now") { |call| now(call.host) }
-      definition.func("get-resolution") { |_call| 1_u64 }
-      definition.waiting("wait-for", ->(call : Bindings::Call) { call.u64(0) == 0 }) { |call| wait(call, call.u64(0)) }
+      definition.func("get-resolution") { |call| call.host.config.resolution }
+      definition.waiting("wait-for", ->(call : Bindings::Call) { call.u64(0) == 0 }) { |call| wait(call, call.host.config.round_up(call.u64(0))) }
       definition.waiting("wait-until", ->(call : Bindings::Call) { until_instant(call) == 0 }) { |call| wait(call, until_instant(call)) }
     end
 
     private def system(definition) : Nil
-      definition.func("now") { |call| instant(call.host.config.wall_clock.call) }
-      definition.func("get-resolution") { |_call| 1000_u64 }
+      definition.func("now") { |call| instant(Time.unix_ns(call.host.config.wall_time)) }
+      definition.func("get-resolution") { |call| call.host.config.resolution }
     end
 
     # The host's timezone is not revealed.
@@ -40,8 +40,7 @@ module Awsm::WASI::Preview3
 
     # Nanoseconds until the instant in the first argument, 0 if it has passed.
     private def until_instant(call : Bindings::Call) : UInt64
-      target, current = call.u64(0), now(call.host)
-      target > current ? target - current : 0_u64
+      call.host.config.time_until(call.u64(0), now(call.host))
     end
 
     private def now(host : Host) : UInt64

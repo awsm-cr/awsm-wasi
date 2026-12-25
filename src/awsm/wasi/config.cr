@@ -60,6 +60,15 @@ module Awsm::WASI
     # since the guest started. Waiting takes real time in any case.
     property monotonic_clock : (-> Time::Span)?
 
+    # How exactly both clocks tell the time, whatever they are: guests get multiples
+    # of this. At least a nanosecond.
+    #
+    # Exact clocks make it easier to learn something from how long things take, such
+    # as what a neighbour does with a shared cache. The default is what browsers
+    # give isolated pages. It is no protection by itself, since programs can average
+    # over many attempts, or count in a second thread.
+    property clock_resolution : Time::Span = 5.microseconds
+
     # Sources of random bytes. Only *secure_random* backs cryptographic calls.
     property secure_random : Random = Random::Secure
     property insecure_random : Random = Random.new
@@ -105,13 +114,44 @@ module Awsm::WASI
     # :nodoc:
     # Nanoseconds on the monotonic clock of a guest that started at *started*.
     def monotonic_time(started : Time::Instant) : UInt64
-      (@monotonic_clock.try(&.call) || Time.instant - started).total_nanoseconds.to_u64
+      time = @monotonic_clock.try(&.call) || Time.instant - started
+      nanoseconds = time.to_i.to_u64 * 1_000_000_000 + time.nanoseconds
+      nanoseconds - nanoseconds % resolution
+    end
+
+    # :nodoc:
+    # Nanoseconds since 1970 on the wall clock.
+    def wall_time : Int128
+      nanoseconds = wall_clock.call.to_unix_ns
+      nanoseconds - nanoseconds % resolution
+    end
+
+    # :nodoc:
+    # The resolution in nanoseconds.
+    def resolution : UInt64
+      clock_resolution.total_nanoseconds.to_u64
+    end
+
+    # :nodoc:
+    # Rounds an instant or a duration up. After waiting that long, the clocks tell
+    # that at least *nanoseconds* have passed.
+    def round_up(nanoseconds : UInt64) : UInt64
+      rest = nanoseconds % resolution
+      return nanoseconds if rest == 0 || nanoseconds > UInt64::MAX - resolution
+      nanoseconds + resolution - rest
+    end
+
+    # :nodoc:
+    # Nanoseconds to wait for *target* on a clock that tells *current*.
+    def time_until(target : UInt64, current : UInt64) : UInt64
+      target > current ? round_up(target) - current : 0_u64
     end
 
     # Raises `ArgumentError` for arguments or variables no guest could receive.
     def validate : Nil
       args.each { |arg| check_text("argument", arg) }
       cwd.try { |path| check_text("initial directory", path) }
+      raise ArgumentError.new("clock resolution must be at least a nanosecond: #{clock_resolution}") if clock_resolution < 1.nanosecond
       env.each do |key, value|
         check_text("environment variable", key)
         check_text("environment variable", value)

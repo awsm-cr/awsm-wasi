@@ -10,8 +10,8 @@ module Awsm::WASI::Preview1
   # :nodoc:
   module Clock
     def clock_res_get(id : UInt32, resolution : UInt32) : Nil
-      nanoseconds = clock(id).realtime? ? 1000_u64 : 1_u64
-      memory.write(resolution, nanoseconds)
+      clock(id)
+      memory.write(resolution, context.config.resolution)
     end
 
     def clock_time_get(id : UInt32, precision : UInt64, time : UInt32) : Nil
@@ -28,7 +28,7 @@ module Awsm::WASI::Preview1
 
     protected def now(clock : ClockId) : UInt64
       if clock.realtime?
-        nanoseconds = context.config.wall_clock.call.to_unix_ns
+        nanoseconds = context.config.wall_time
         raise CallError.new(Errno::Overflow) unless 0 <= nanoseconds <= UInt64::MAX
         nanoseconds.to_u64
       else
