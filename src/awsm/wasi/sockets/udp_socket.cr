@@ -78,11 +78,23 @@ module Awsm::WASI::Sockets
       @incoming || raise SystemError.new(ErrorCode::InvalidState, "not bound")
     end
 
+    # How often `#receive` checks whether anyone still waits for it.
+    private CHECK_INTERVAL = 1.second
+
     # Waits for a datagram from the connected peer, or from anyone.
     def receive : Datagram
       loop do
         try_receive.try { |datagram| return datagram }
         incoming.block
+      end
+    end
+
+    # Like the other overload, but returns nil once the block returns true. Later
+    # datagrams are then left to others.
+    def receive(& : -> Bool) : Datagram?
+      until yield
+        try_receive.try { |datagram| return datagram }
+        Pollable.wait([incoming, DeadlinePollable.new(Time.instant + CHECK_INTERVAL)] of Pollable)
       end
     end
 

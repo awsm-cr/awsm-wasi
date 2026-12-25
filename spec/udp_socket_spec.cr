@@ -31,3 +31,37 @@ describe Sockets::UDPBackend do
     end
   end
 end
+
+describe Sockets::UDPSocket do
+  it "leaves datagrams to others once nobody waits for a call" do
+    socket = Sockets::UDPSocket.new(VSock::UDP.system, Socket::Family::INET)
+    sender = UDPSocket.new
+    begin
+      socket.bind(Socket::IPAddress.new("127.0.0.1", 0))
+      abandoned = false
+      ended = Channel(Sockets::UDPSocket::Datagram?).new(1)
+      spawn { ended.send(socket.receive { abandoned }) }
+      Fiber.yield
+      abandoned = true
+
+      sender.send("hi", socket.local_address)
+      datagram = socket.receive { false }
+      String.new(datagram.not_nil!.data).should eq "hi"
+      ended.receive.should be_nil
+    ensure
+      sender.close
+      socket.close
+    end
+  end
+
+  it "ends an abandoned call without a datagram" do
+    socket = Sockets::UDPSocket.new(VSock::UDP.system, Socket::Family::INET)
+    begin
+      socket.bind(Socket::IPAddress.new("127.0.0.1", 0))
+      calls = 0
+      socket.receive { (calls += 1) > 1 }.should be_nil
+    ensure
+      socket.close
+    end
+  end
+end

@@ -176,7 +176,9 @@ module Awsm::WASI::Preview3
         udp(call).send(call.bytes(1), call.option(2).try { |address| Bindings::SocketInterfaces.address(address) })
       end
       definition.waiting_fallible("[method]udp-socket.receive") do |call|
-        datagram = udp(call).receive
+        datagram = udp(call).receive { call.caller.cancelled? || call.store.locked_down? }
+        # Nobody receives this error: the call was cancelled, or the store is ending.
+        raise SystemError.new(ErrorCode::Interrupted) unless datagram
         V.tuple(datagram.data, Bindings::SocketInterfaces.address(datagram.sender))
       end
       Bindings::SocketInterfaces.addresses(definition, "udp-socket", "get-") { |call| udp(call).as(Sockets::TCPSocket | Sockets::UDPSocket) }
