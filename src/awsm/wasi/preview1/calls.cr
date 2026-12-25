@@ -48,7 +48,8 @@ module Awsm::WASI::Preview1
     end
 
     protected def require_rights(descriptor : Descriptor, rights : Rights) : Nil
-      raise CallError.new(Errno::NotCapable) unless descriptor.rights.covers?(rights)
+      missing = rights & ~descriptor.rights
+      raise CallError.new(missing.errno) unless missing.none?
     end
 
     # Decodes a flags argument, rejecting undefined bits.

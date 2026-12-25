@@ -2,6 +2,7 @@ require "./vfs_volume"
 require "./vfs_node"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # A file stored in a vfs filesystem.
   class VFSFile < File
     @closed = Atomic(Bool).new(false)

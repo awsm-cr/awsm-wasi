@@ -2,6 +2,7 @@ require "./file"
 require "./host_handle"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # A file on the host filesystem, reached through a `HostDirectory`.
   class HostFile < File
     # :nodoc:

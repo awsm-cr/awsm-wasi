@@ -16,6 +16,10 @@ module Awsm::WASI::Preview1
 
   # :nodoc:
   # Calls that take a path. Each checks rights, then acts through `FS::Paths`.
+  #
+  # As in other current runtimes, the rights a guest asks for when it opens a
+  # file only decide whether it can read and write. The descriptor has all other
+  # rights that the directory passes on.
   module Paths
     def path_create_directory(fd : UInt32, path : UInt32, path_len : UInt32) : Nil
       FS::Paths.mkdir(base(fd, Rights::PathCreateDirectory), memory.string(path, path_len))
@@ -43,20 +47,22 @@ module Awsm::WASI::Preview1
                   rights_base : UInt64, rights_inheriting : UInt64, fdflags : UInt32, opened : UInt32) : Nil
       open_flags = flags(OpenFlags, oflags)
       flags = flags(DescriptorFlags, fdflags)
-      rights = Rights.new(rights_base & Rights::All.value)
-      inheriting = Rights.new(rights_inheriting & Rights::All.value)
+      wanted = Rights.new(rights_base & Rights::All.value)
       directory = directory(fd, rights_to_open(open_flags))
-      raise CallError.new(Errno::NotCapable) unless directory.inheriting.covers?(rights | inheriting)
+      raise CallError.new(Errno::NotPermitted) if writes?(wanted) && !directory.inheriting.covers?(Rights::FdWrite)
+      rights = directory.inheriting
+      rights &= ~Rights::READING unless reads?(wanted)
+      rights &= ~Rights::WRITING unless writes?(wanted)
 
       node = FS::Paths.open(directory.directory, memory.string(path, path_len), follow?(dirflags), FS::Paths::OpenMode.new(
-        read: rights.fd_read? || !writes?(rights),
-        write: writes?(rights),
+        read: reads?(wanted),
+        write: writes?(wanted),
         create: open_flags.create?,
         exclusive: open_flags.exclusive?,
         truncate: open_flags.truncate?,
         directory: open_flags.directory?))
       descriptor = case node
-                   in FS::Directory then DirectoryDescriptor.new(node, rights, inheriting)
+                   in FS::Directory then DirectoryDescriptor.new(node, directory.inheriting, directory.inheriting)
                    in FS::File      then FileDescriptor.new(node, FileType.from(node.stat.type), rights, flags)
                    end
       memory.check(opened, 4)
@@ -106,9 +112,13 @@ module Awsm::WASI::Preview1
       rights
     end
 
-    # The rights whose operations need the host file opened for writing.
     private def writes?(rights : Rights) : Bool
-      rights.fd_write? || rights.fd_allocate? || rights.fd_filestat_set_size?
+      rights.intersects?(Rights::WRITING)
+    end
+
+    # A file opened for nothing in particular can be read.
+    private def reads?(rights : Rights) : Bool
+      rights.intersects?(Rights::READING) || !writes?(rights)
     end
   end
 end

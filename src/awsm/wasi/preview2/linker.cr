@@ -14,6 +14,7 @@ module Awsm::WASI
     # Guests built for any 0.2.x release link against these definitions.
     VERSION = "0.2.0"
 
+    # Defines all interfaces of WASI 0.2 but `wasi:http`.
     def self.link(linker : Component::Linker) : Nil
       IOInterfaces.define(linker)
       ClockInterfaces.define(linker)

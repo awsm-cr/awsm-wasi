@@ -28,6 +28,27 @@ module Awsm::WASI::Sockets
   end
 
   # :nodoc:
+  # A UDP socket of the operating system, whose peer can be taken back.
+  class SystemUDPSocket < ::UDPSocket
+    include SystemOptions
+
+    # Lets the socket receive from anyone again.
+    def disconnect : Nil
+      # All zeros is an address of family AF_UNSPEC.
+      address = LibC::Sockaddr.new
+      return if LibC.connect(fd, pointerof(address), sizeof(LibC::Sockaddr)) == 0
+      # Some systems say that this address makes no sense, and still comply.
+      return if Errno.value.in?(Errno::EAFNOSUPPORT, Errno::EINVAL)
+      raise ::Socket::Error.from_errno("disconnect")
+    end
+
+    # The local address, which changes when connecting.
+    def current_address : ::Socket::IPAddress
+      system_local_address
+    end
+  end
+
+  # :nodoc:
   # A TCP socket of the operating system. Unlike what vsock offers, it can be
   # bound first and then either listen or connect.
   class SystemTCPSocket < ::TCPServer

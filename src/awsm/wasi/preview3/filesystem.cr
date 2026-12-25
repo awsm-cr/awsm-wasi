@@ -46,20 +46,29 @@ module Awsm::WASI::Preview3
     private def contents(definition) : Nil
       definition.func("[method]descriptor.read-via-stream") do |call|
         descriptor, offset = Resources::DESCRIPTOR.get(call[0]), call.u64(1)
-        TRANSFERS.bytes(call) { Streams::FileInput.new(descriptor, offset).as(Streams::Input) }
+        TRANSFERS.bytes(call) do
+          descriptor.readable_file
+          Streams::FileInput.new(descriptor, offset).as(Streams::Input)
+        end
       end
       definition.func("[method]descriptor.write-via-stream") do |call|
         descriptor, offset = Resources::DESCRIPTOR.get(call[0]), call.u64(2)
-        TRANSFERS.consume(call, call.reader(1)) { Streams::FileOutput.new(descriptor, offset).as(Streams::Output) }
+        TRANSFERS.consume(call, call.reader(1)) { output(descriptor, offset) }
       end
       definition.func("[method]descriptor.append-via-stream") do |call|
         descriptor = Resources::DESCRIPTOR.get(call[0])
-        TRANSFERS.consume(call, call.reader(1)) { Streams::FileOutput.new(descriptor, nil).as(Streams::Output) }
+        TRANSFERS.consume(call, call.reader(1)) { output(descriptor, nil) }
       end
       definition.func("[method]descriptor.read-directory") do |call|
         descriptor = Resources::DESCRIPTOR.get(call[0])
         TRANSFERS.items(call, ENTRY) { descriptor.entries.map { |entry| CODEC.entry(entry).as(Value) } }
       end
+    end
+
+    # Fails before anything is taken from the guest.
+    private def output(descriptor : FS::Descriptor, offset : UInt64?) : Streams::Output
+      descriptor.writable_file
+      Streams::FileOutput.new(descriptor, offset)
     end
   end
 end

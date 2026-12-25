@@ -16,7 +16,7 @@ module Awsm::WASI::Bindings
           V.list(call.host.config.env.map { |name, value| V.tuple(name, value) })
         end
         definition.func("get-arguments") { |call| V.list(call.host.config.args) }
-        definition.func(cwd_function) { |_call| V.none }
+        definition.func(cwd_function) { |call| V.option(call.host.config.cwd) }
       end
     end
 

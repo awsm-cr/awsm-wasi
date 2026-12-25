@@ -29,7 +29,7 @@ module Awsm::WASI
     # Reads a file from an offset on.
     class FileInput < Input
       def initialize(@descriptor : FS::Descriptor, @offset : UInt64)
-        @descriptor.readable_file
+        @descriptor.file
         @descriptor.retain
       end
 

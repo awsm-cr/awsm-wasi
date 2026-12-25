@@ -32,8 +32,9 @@ module Awsm::WASI::FS
     end
 
     # Yields the `Target` for *path*. A symbolic link in the last component is
-    # expanded when *follow* is true, or when a trailing slash demands a directory.
-    def self.resolve(base : Directory, path : String, follow : Bool, & : Target -> T) : T forall T
+    # expanded when *follow* is true, or when a trailing slash demands a directory
+    # and *slash_follows* is true.
+    def self.resolve(base : Directory, path : String, follow : Bool, slash_follows : Bool = true, & : Target -> T) : T forall T
       stack = DirectoryStack.new
       pending = Deque(String).new
       trailing = push_components(pending, path)
@@ -46,8 +47,8 @@ module Awsm::WASI::FS
           when ".." then leave(stack); next
           end
           last = pending.empty?
-          if last && !(follow || trailing)
-            return yield Target.new(current, component, false)
+          if last && !(follow || (trailing && slash_follows))
+            return yield Target.new(current, component, trailing)
           end
           if last
             type = entry_type(current, component)

@@ -3,6 +3,7 @@ require "../shared"
 require "./paths"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # An open file or directory as component guests see it. Its *access* can only
   # shrink on the way from a directory to what is opened beneath it.
   class Descriptor
@@ -34,7 +35,9 @@ module Awsm::WASI::FS
     # What was asked for when it was opened.
     getter flags : Access
 
-    def initialize(@node : File | Directory, access : Access, flags : Access = access)
+    # *mutable* tells whether anything reached through this descriptor may change,
+    # which is up to the host and not to how the guest opened it.
+    def initialize(@node : File | Directory, access : Access, flags : Access = access, @mutable : Bool = access.mutate_directory?)
       @access = access
       @flags = flags
     end
@@ -106,21 +109,31 @@ module Awsm::WASI::FS
     end
 
     def size=(size : UInt64)
-      writable_file.size = size
+      raise SystemError.new(ErrorCode::Invalid, "not opened for writing") unless checked_output.access.write?
+      file.size = size
     end
 
     # Accepts any range of a file. The hint itself is not passed on.
     def advise : Nil
-      file
+      check_file
     end
 
+    # Returns itself if it is a file that the host lets the guest change. Whether
+    # the guest also opened it for writing shows once it writes.
+    def checked_output : self
+      check_file
+      require_mutable
+      self
+    end
+
+    # The file, which must have been opened for reading.
     def readable_file : File
-      raise SystemError.new(ErrorCode::BadDescriptor) unless access.read?
-      file
+      file.tap { raise SystemError.new(ErrorCode::BadDescriptor) unless access.read? }
     end
 
+    # The file, which must have been opened for writing.
     def writable_file : File
-      raise SystemError.new(ErrorCode::BadDescriptor) unless access.write?
+      raise SystemError.new(ErrorCode::BadDescriptor) unless checked_output.access.write?
       file
     end
 
@@ -157,7 +170,7 @@ module Awsm::WASI::FS
       # Guests, like Rust's standard library, change directories that they opened
       # for reading only, so what a directory allows depends on its parent.
       granted |= node.is_a?(Directory) ? access & Access::MutateDirectory : requested & Access::Write
-      Descriptor.new(node, granted, requested & granted)
+      Descriptor.new(node, granted, requested & granted, @mutable)
     end
 
     def create_directory_at(path : String) : Nil
@@ -189,20 +202,25 @@ module Awsm::WASI::FS
     end
 
     protected def mutable_directory : Directory
-      directory.tap { raise SystemError.new(ErrorCode::ReadOnly) unless access.mutate_directory? }
+      directory.tap { require_mutable }
     end
 
     private def require_mutable : Nil
-      return mutable_directory && nil if @node.is_a?(Directory)
-      raise SystemError.new(ErrorCode::NotPermitted) unless access.write?
+      raise SystemError.new(ErrorCode::NotPermitted, "the host granted read access only") unless @mutable
     end
 
     private def directory : Directory
       @node.as?(Directory) || raise SystemError.new(ErrorCode::NotDirectory)
     end
 
-    private def file : File
-      @node.as?(File) || raise SystemError.new(ErrorCode::BadDescriptor)
+    # The error that WASI prescribes for writing to a directory.
+    private def check_file : Nil
+      raise SystemError.new(ErrorCode::BadDescriptor, "not a file") unless @node.is_a?(File)
+    end
+
+    # The file. How it was opened does not matter until it is used.
+    def file : File
+      @node.as?(File) || raise SystemError.new(ErrorCode::IsDirectory)
     end
 
     private def digest(stat : Metadata) : {UInt64, UInt64}

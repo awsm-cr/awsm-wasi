@@ -16,26 +16,26 @@ module Awsm::WASI::Streams
     # Ends the stream, still delivering what was written.
     abstract def close : Nil
 
-    # Writes everything, waiting as needed.
-    def write_all(bytes : Bytes) : Nil
+    # Writes everything, waiting as needed. See `Pollable#block` for *interrupt*.
+    def write_all(bytes : Bytes, interrupt : Pollable? = nil) : Nil
       until bytes.empty?
-        count = Math.min(wait_for_room, bytes.size).to_i
+        count = Math.min(wait_for_room(interrupt), bytes.size).to_i
         write(bytes[0, count])
         bytes += count
       end
     end
 
     # Waits until everything written was delivered.
-    def deliver : Nil
+    def deliver(interrupt : Pollable? = nil) : Nil
       flush
-      wait_for_room
+      wait_for_room(interrupt)
     end
 
-    private def wait_for_room : UInt64
+    private def wait_for_room(interrupt : Pollable?) : UInt64
       loop do
         room = self.room
         return room if room > 0
-        block
+        block(interrupt)
       end
     end
   end
@@ -78,8 +78,7 @@ module Awsm::WASI::Streams
   # Writes to a file from an offset on, or at its end when that is nil.
   class FileOutput < Output
     def initialize(@descriptor : FS::Descriptor, @offset : UInt64?)
-      @descriptor.writable_file
-      @descriptor.retain
+      @descriptor.checked_output.retain
     end
 
     def ready? : Bool
@@ -123,15 +122,14 @@ module Awsm::WASI::Streams
 
     def room : UInt64
       @lock.read do
-        @failure.try { |failure| raise failure }
-        raise SystemError.new(ErrorCode::Pipe) if @closed
+        check_open
         available
       end
     end
 
     def write(bytes : Bytes) : Nil
       @lock.write do
-        next if @closed || @failure
+        check_open
         joined = Bytes.new(@pending.size + bytes.size)
         @pending.copy_to(joined)
         bytes.copy_to(joined + @pending.size)
@@ -161,6 +159,11 @@ module Awsm::WASI::Streams
 
     protected def idle? : Bool
       @lock.read { !@writing }
+    end
+
+    private def check_open : Nil
+      @failure.try { |failure| raise failure }
+      raise SystemError.new(ErrorCode::Pipe) if @closed
     end
 
     private def settled? : Bool

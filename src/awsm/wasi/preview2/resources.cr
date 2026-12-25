@@ -12,7 +12,7 @@ module Awsm::WASI::Preview2
   # :nodoc:
   # The resource types of WASI 0.2, shared by all interfaces that use them.
   module Resources
-    POLLABLE         = ResourceKind(Pollable).new("pollable")
+    POLLABLE         = ResourceKind(Subscription).new("pollable")
     ERROR            = ResourceKind(Exception).new("error")
     INPUT_STREAM     = ResourceKind(InputStream).new("input-stream")
     OUTPUT_STREAM    = ResourceKind(OutputStream).new("output-stream")
@@ -29,8 +29,28 @@ module Awsm::WASI::Preview2
   end
 
   # :nodoc:
+  # A `pollable`. It belongs to what it was made from, which it does not close.
+  class Subscription
+    getter pollable : Pollable
+
+    def initialize(@pollable : Pollable, @parent : Host::Handle? = nil)
+      @parent.try(&.adopt)
+    end
+
+    def close : Nil
+      @parent.try(&.disown)
+    end
+  end
+
+  # :nodoc:
   # The one network a guest can name; what it reaches is up to the `Config`.
   class Network
+  end
+
+  # :nodoc:
+  # Hands a pollable to the guest, which must drop it before *parent*.
+  def self.subscribe(host : Host, pollable : Pollable, parent : Host::Handle? = nil) : Component::Resource
+    Resources::POLLABLE.own(host, Subscription.new(pollable, parent))
   end
 
   # :nodoc:

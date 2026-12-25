@@ -153,7 +153,7 @@ module Awsm::WASI::Preview2
         definition.resource("network", Resources::NETWORK)
         definition.resource("tcp-socket", Resources::TCP_SOCKET)
         definition.fallible("create-tcp-socket") do |call|
-          socket = Sockets::TCPSocket.new(call.host.config.tcp, Bindings::SocketInterfaces.family(call[0]))
+          socket = Bindings::SocketInterfaces.tcp_socket(call.host, call[0])
           Resources::TCP_SOCKET.own(call.host, TCPSocket.new(socket))
         end
       end
@@ -162,7 +162,7 @@ module Awsm::WASI::Preview2
         definition.resource("network", Resources::NETWORK)
         definition.resource("udp-socket", Resources::UDP_SOCKET)
         definition.fallible("create-udp-socket") do |call|
-          socket = Sockets::UDPSocket.new(call.host.config.udp, Bindings::SocketInterfaces.family(call[0]))
+          socket = Bindings::SocketInterfaces.udp_socket(call.host, call[0])
           Resources::UDP_SOCKET.own(call.host, UDPSocket.new(socket))
         end
       end
@@ -192,7 +192,7 @@ module Awsm::WASI::Preview2
         V.option(Resources::ADDRESS_STREAM.get(call[0]).next.try { |address| Bindings::SocketInterfaces.ip(address) })
       end
       definition.func("[method]resolve-address-stream.subscribe") do |call|
-        Resources::POLLABLE.own(call.host, Resources::ADDRESS_STREAM.get(call[0]).task.as(Pollable))
+        Preview2.subscribe(call.host, Resources::ADDRESS_STREAM.get(call[0]).task, Resources::ADDRESS_STREAM.handle(call[0]))
       end
     end
 
@@ -210,7 +210,7 @@ module Awsm::WASI::Preview2
       end
       Bindings::SocketInterfaces.addresses(definition, "tcp-socket", "") { |call| tcp(call).socket.as(Sockets::TCPSocket | Sockets::UDPSocket) }
       definition.func("[method]tcp-socket.is-listening") { |call| tcp(call).socket.listening? }
-      definition.func("[method]tcp-socket.subscribe") { |call| Resources::POLLABLE.own(call.host, tcp(call).as(Pollable)) }
+      definition.func("[method]tcp-socket.subscribe") { |call| Preview2.subscribe(call.host, tcp(call), Resources::TCP_SOCKET.handle(call[0])) }
       definition.fallible("[method]tcp-socket.shutdown") do |call|
         socket = tcp(call).socket
         direction = call.enum(1)
@@ -273,7 +273,7 @@ module Awsm::WASI::Preview2
           Resources::OUTGOING.own(call.host, DatagramStream.new(socket)))
       end
       Bindings::SocketInterfaces.addresses(definition, "udp-socket", "") { |call| udp(call).socket.as(Sockets::TCPSocket | Sockets::UDPSocket) }
-      definition.func("[method]udp-socket.subscribe") { |call| Resources::POLLABLE.own(call.host, ReadyPollable.new.as(Pollable)) }
+      definition.func("[method]udp-socket.subscribe") { |call| Preview2.subscribe(call.host, ReadyPollable.new, Resources::UDP_SOCKET.handle(call[0])) }
       Bindings::SocketInterfaces.udp_options(definition, "") { |call| udp(call).socket }
       datagrams(definition)
     end
@@ -297,14 +297,14 @@ module Awsm::WASI::Preview2
         V.list(received)
       end
       definition.func("[method]incoming-datagram-stream.subscribe") do |call|
-        Resources::POLLABLE.own(call.host, Resources::INCOMING.get(call[0]).socket.incoming.as(Pollable))
+        Preview2.subscribe(call.host, Resources::INCOMING.get(call[0]).socket.incoming, Resources::INCOMING.handle(call[0]))
       end
       definition.fallible("[method]outgoing-datagram-stream.check-send") do |call|
         Resources::OUTGOING.get(call[0]).permitted = MAX_DATAGRAMS
       end
       definition.fallible("[method]outgoing-datagram-stream.send") { |call| send(call) }
       definition.func("[method]outgoing-datagram-stream.subscribe") do |call|
-        Resources::POLLABLE.own(call.host, ReadyPollable.new.as(Pollable))
+        Preview2.subscribe(call.host, ReadyPollable.new, Resources::OUTGOING.handle(call[0]))
       end
     end
 

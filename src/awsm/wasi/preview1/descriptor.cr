@@ -171,8 +171,9 @@ module Awsm::WASI::Preview1
       end
     end
 
+    # Like on Linux, appending wins over *offset*.
     def pwrite(bytes : Bytes, offset : UInt64) : Int32
-      count = @file.pwrite(bytes, offset)
+      count = flags.append? ? @file.append(bytes) : @file.pwrite(bytes, offset)
       flush_if_synchronous
       count
     end

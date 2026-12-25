@@ -91,6 +91,8 @@ module Awsm::WASI::Sockets
 
     getter family : ::Socket::Family
     getter options : Options
+    # Only accepted connections have none.
+    @network : VSock::TCP::Network?
     @backend : TCPBackend?
     @state = State::Unbound
     @acceptor : TCPAcceptor?
@@ -98,8 +100,8 @@ module Awsm::WASI::Sockets
     @input : InputSource?
     @output : Streams::BufferedOutput?
 
-    # A socket on *network*, or one that is denied everything if that is nil.
-    def initialize(@network : VSock::TCP::Network?, @family : ::Socket::Family)
+    # A socket on *network*.
+    def initialize(@network : VSock::TCP::Network, @family : ::Socket::Family)
       @options = Options.new
     end
 
@@ -248,7 +250,7 @@ module Awsm::WASI::Sockets
 
     private def backend : TCPBackend
       @backend ||= begin
-        network = @network || raise SystemError.new(ErrorCode::Access, "no network was granted")
+        network = @network || raise SystemError.new(ErrorCode::InvalidState, "already connected")
         TCPBackend.for(network, family).tap(&.hop_limit=(options.hop_limit.to_i))
       end
     end

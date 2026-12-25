@@ -73,8 +73,8 @@ describe Awsm::WASI::Preview1 do
     guest.write(1, "to out").should eq 6
     guest.write(2, "to err").should eq 6
     {out.to_s, err.to_s}.should eq({"to out", "to err"})
-    guest.write(0, "x").should eq Errno::NotCapable
-    guest.read(1).should eq Errno::NotCapable
+    guest.write(0, "x").should eq Errno::BadDescriptor
+    guest.read(1).should eq Errno::BadDescriptor
     guest.write(9, "x").should eq Errno::BadDescriptor
     guest.call("fd_seek", 0, 0, 1, 0).should eq Errno::InvalidSeek
   end
@@ -232,13 +232,11 @@ describe Awsm::WASI::Preview1 do
     guest.call("clock_res_get", 2, 0).should eq Errno::Invalid
   end
 
-  it "reports a failed subscription as an event" do
+  it "refuses to poll an unknown descriptor or nothing at all" do
     guest = Preview1Guest.new
     guest.poke(0x208, 1_u8)
     guest.poke(0x210, 77_u32)
-    guest.call("poll_oneoff", 0x200, 0x300, 1, 0).should eq Errno::Success
-    guest.u32(0).should eq 1
-    guest.peek(0x308, 1)[0].should eq Errno::BadDescriptor.value
+    guest.call("poll_oneoff", 0x200, 0x300, 1, 0).should eq Errno::BadDescriptor
     guest.call("poll_oneoff", 0x200, 0x300, 0, 0).should eq Errno::Invalid
   end
 

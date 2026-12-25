@@ -26,14 +26,17 @@ module Awsm::WASI::FS
     protected def initialize(@volume : VFSVolume, @path : String)
     end
 
+    # :inherit:
     def stat : Metadata
       @volume.exclusive { @volume.metadata(@path) }
     end
 
+    # :inherit:
     def stat(name : String) : Metadata
       at(name) { |path| @volume.metadata(path) }
     end
 
+    # :inherit:
     def open_directory(name : String) : Directory
       at(name) do |path|
         case @volume.metadata(path).type
@@ -44,6 +47,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def open_file(name : String, options : OpenOptions) : File
       at(name) do |path|
         writable = options.write || options.truncate
@@ -64,10 +68,12 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def dup : Directory
       VFSDirectory.new(@volume, @path)
     end
 
+    # :inherit:
     def entries : Array(Entry)
       @volume.exclusive do
         @volume.provider.children(@path).map do |name|
@@ -77,6 +83,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def readlink(name : String) : String
       at(name) do |path|
         raise SystemError.new(ErrorCode::Invalid) unless @volume.metadata(path).type.symbolic_link?
@@ -84,6 +91,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def symlink(target : String, name : String) : Nil
       at(name) do |path|
         raise SystemError.new(ErrorCode::Unsupported) unless @volume.provider.supports_symlinks?
@@ -92,6 +100,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def mkdir(name : String) : Nil
       at(name) do |path|
         require_missing(path)
@@ -99,6 +108,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def rmdir(name : String) : Nil
       at(name) do |path|
         raise SystemError.new(ErrorCode::NotDirectory) unless @volume.metadata(path).type.directory?
@@ -107,6 +117,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def unlink(name : String) : Nil
       at(name) do |path|
         raise SystemError.new(ErrorCode::IsDirectory) if @volume.metadata(path).type.directory?
@@ -115,6 +126,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def rename(name : String, target : Directory, new_name : String) : Nil
       pair(name, target, new_name) do |from, to|
         source = @volume.metadata(from).type
@@ -125,6 +137,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def link(name : String, target : Directory, new_name : String) : Nil
       pair(name, target, new_name) do |from, to|
         raise SystemError.new(ErrorCode::Unsupported) unless @volume.provider.supports_hard_links?
@@ -138,10 +151,12 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def set_times(accessed : Time | TimeUpdate, modified : Time | TimeUpdate) : Nil
       @volume.exclusive { @volume.set_times(@path, accessed, modified) }
     end
 
+    # :inherit:
     def set_times(name : String, accessed : Time | TimeUpdate, modified : Time | TimeUpdate) : Nil
       at(name) do |path|
         # vfs would follow the link and change its target instead.

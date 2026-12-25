@@ -1,6 +1,7 @@
 require "awsm-component-runtime"
 require "./config"
 require "./streams/input_source"
+require "./streams/latch"
 require "./streams/output"
 
 module Awsm::WASI
@@ -48,6 +49,16 @@ module Awsm::WASI
       @idle = Signal.new
     end
 
+    # :nodoc:
+    # Ready once the guest has to end.
+    getter stopped : Latch = Latch.new
+
+    # Makes calls that the guest waits for fail. Closing the store then ends the
+    # guest, which it could not while the guest waits in a call.
+    def stop : Nil
+      @stopped.open
+    end
+
     # Longest wait for data in transit when closing.
     private LINGER = 5.seconds
 
@@ -55,6 +66,7 @@ module Awsm::WASI
     # transfers for it. Waits a few seconds at most for what the guest wrote to
     # reach its destination.
     def close : Nil
+      stop
       @lock.read { @store }.try(&.close)
       handles = @lock.write { @handles.to_a.tap { @handles.clear } }
       handles.each(&.close)
@@ -68,11 +80,19 @@ module Awsm::WASI
       Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + limit)] of Pollable)
     end
 
+    # Transfers, and calls in progress, there may be for each resource the guest
+    # may hold.
+    private OPERATIONS_PER_RESOURCE = 4
+
     # :nodoc:
     # Runs a transfer between the guest and the host on a fiber of its own.
+    # Bounds how many the guest can cause at once.
     def transfer(store : Component::Store, &work : ->) : Nil
       @lock.write { @store = store }
-      @transfers.add(1)
+      if @transfers.add(1) >= @config.max_descriptors * OPERATIONS_PER_RESOURCE
+        @transfers.sub(1)
+        raise SystemError.new(ErrorCode::TooManyFiles, "the guest has too many streams in use")
+      end
       spawn(name: "awsm-wasi-transfer") do
         work.call
       rescue Component::LockedDown
@@ -123,9 +143,36 @@ module Awsm::WASI
     end
 
     # :nodoc:
+    # Bounds how many calls the guest may have in progress, since each takes a
+    # fiber.
+    def check_operations(store : Component::Store) : Nil
+      return if store.host_operations < @config.max_descriptors * OPERATIONS_PER_RESOURCE
+      raise Error::Trap.new("the guest has too many calls in progress")
+    end
+
+    # :nodoc:
     # An object in the hands of the guest.
     abstract class Handle
+      @children = Atomic(Int32).new(0)
+
       abstract def close : Nil
+
+      # Counts an object that uses this one and must be dropped before it.
+      def adopt : self
+        @children.add(1)
+        self
+      end
+
+      # Ends what `#adopt` began.
+      def disown : Nil
+        @children.sub(1)
+      end
+
+      # Closes the object because the guest dropped it.
+      def drop : Nil
+        raise Error::Trap.new("resource is still in use by a pollable made from it") if @children.get > 0
+        close
+      end
     end
 
     # :nodoc:
@@ -159,7 +206,7 @@ module Awsm::WASI
     getter type : Component::HostResource(Host::HandleTo(T))
 
     def initialize(name : String)
-      @type = Component::HostResource(Host::HandleTo(T)).new(name, &.close)
+      @type = Component::HostResource(Host::HandleTo(T)).new(name, &.drop)
     end
 
     # A new handle to *object* for the guest.
@@ -169,7 +216,12 @@ module Awsm::WASI
 
     # The object behind a handle from the guest.
     def get(value : Component::Value) : T
-      @type.get(value).object
+      handle(value).object
+    end
+
+    # What keeps track of the object behind a handle from the guest.
+    def handle(value : Component::Value) : Host::HandleTo(T)
+      @type.get(value)
     end
 
     # The object behind an owned handle that the guest gave up, which now

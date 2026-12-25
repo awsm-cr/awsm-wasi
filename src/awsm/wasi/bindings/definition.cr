@@ -73,16 +73,13 @@ module Awsm::WASI
 
       # A function that returns at once.
       def func(name : String, &body : Body) : Nil
-        @interface.func(name) { |caller, args| SystemError.translate { body.call(Call.new(caller, args)) } }
+        @interface.func(name) { |caller, args| infallible { body.call(Call.new(caller, args)) } }
       end
 
       # A function that may wait, during which other tasks of the guest proceed
       # if it is imported as `async`. *immediate* tells for which calls it does not.
       def waiting(name : String, immediate : (Call -> Bool)? = nil, &body : Body) : Nil
-        check = immediate.try do |block|
-          ->(caller : Component::Caller, args : Array(Value)) { block.call(Call.new(caller, args)) }
-        end
-        @interface.concurrent_func(name, immediate: check) { |caller, args| SystemError.translate { body.call(Call.new(caller, args)) } }
+        concurrent(name, immediate) { |caller, args| infallible { body.call(Call.new(caller, args)) } }
       end
 
       # Like `#func`, returning the block's value as the `ok` of a `result` and
@@ -93,12 +90,28 @@ module Awsm::WASI
 
       # Like `#waiting` and `#fallible`.
       def waiting_fallible(name : String, &body : Body) : Nil
-        @interface.concurrent_func(name) { |caller, args| outcome { body.call(Call.new(caller, args)) } }
+        concurrent(name) { |caller, args| outcome { body.call(Call.new(caller, args)) } }
       end
 
       # The `err` for a failure.
       def error(ex : SystemError) : Value?
         @error.call(ex)
+      end
+
+      private def concurrent(name : String, immediate : (Call -> Bool)? = nil, &block : Component::HostFunction::Block) : Nil
+        check = ->(caller : Component::Caller, args : Array(Value)) do
+          call = Call.new(caller, args)
+          call.host.check_operations(call.store)
+          immediate.try(&.call(call)) || false
+        end
+        @interface.concurrent_func(name, immediate: check, &block)
+      end
+
+      # The guest has no way to learn about a failure, so it ends.
+      private def infallible(& : -> Value?) : Value?
+        SystemError.translate { yield }
+      rescue ex : SystemError
+        raise Error::Trap.new(ex.message)
       end
 
       private def outcome(& : -> Value?) : Value

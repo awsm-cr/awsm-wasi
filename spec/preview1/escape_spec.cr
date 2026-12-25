@@ -76,10 +76,10 @@ describe "preview1 containment" do
 
   it "applies each preopen's rights to renames and links across preopens" do
     with_guest do |outer, guest|
-      guest.call("path_rename", 3, "file", 4, "file").should eq Errno::NotCapable
-      guest.call("path_link", 3, 0, "file", 4, "file").should eq Errno::NotCapable
+      guest.call("path_rename", 3, "file", 4, "file").should eq Errno::NotPermitted
+      guest.call("path_link", 3, 0, "file", 4, "file").should eq Errno::NotPermitted
       File.write("#{outer}/other/locked", "x")
-      guest.call("path_rename", 4, "locked", 3, "locked").should eq Errno::NotCapable
+      guest.call("path_rename", 4, "locked", 3, "locked").should eq Errno::NotPermitted
       Dir.children("#{outer}/other").should eq ["locked"]
     end
   end
@@ -89,13 +89,13 @@ describe "preview1 containment" do
       File.write("#{outer}/other/locked", "x")
       readable = Awsm::WASI::Preview1::Rights::FdRead
       guest.read(guest.open("locked", fd: 4, rights: readable)).should eq "x"
-      guest.open("locked", fd: 4).should eq Errno::NotCapable
-      guest.open("locked", fd: 4, rights: readable, oflags: 8).should eq Errno::NotCapable
-      guest.open("new", fd: 4, rights: readable, oflags: 1).should eq Errno::NotCapable
-      guest.call("path_unlink_file", 4, "locked").should eq Errno::NotCapable
-      guest.call("path_create_directory", 4, "d").should eq Errno::NotCapable
-      guest.call("path_filestat_set_times", 4, 0, "locked", 0, 0, 5).should eq Errno::NotCapable
-      guest.call("fd_filestat_set_times", 4, 0, 0, 5).should eq Errno::NotCapable
+      guest.open("locked", fd: 4).should eq Errno::NotPermitted
+      guest.open("locked", fd: 4, rights: readable, oflags: 8).should eq Errno::NotPermitted
+      guest.open("new", fd: 4, rights: readable, oflags: 1).should eq Errno::NotPermitted
+      guest.call("path_unlink_file", 4, "locked").should eq Errno::NotPermitted
+      guest.call("path_create_directory", 4, "d").should eq Errno::NotPermitted
+      guest.call("path_filestat_set_times", 4, 0, "locked", 0, 0, 5).should eq Errno::NotPermitted
+      guest.call("fd_filestat_set_times", 4, 0, 0, 5).should eq Errno::NotPermitted
       File.read("#{outer}/other/locked").should eq "x"
     end
   end
@@ -104,8 +104,8 @@ describe "preview1 containment" do
     with_guest do |_, guest|
       guest.call("fd_fdstat_set_rights", 3, Awsm::WASI::Preview1::Rights::PathOpen, 0).should eq Errno::Success
       guest.call("fd_fdstat_set_rights", 3, Awsm::WASI::Preview1::Rights::DIRECTORY, 0).should eq Errno::NotCapable
-      guest.open("file").should eq Errno::NotCapable
-      guest.call("path_unlink_file", 3, "file").should eq Errno::NotCapable
+      guest.open("file").should eq Errno::NotPermitted
+      guest.call("path_unlink_file", 3, "file").should eq Errno::NotPermitted
     end
   end
 

@@ -17,9 +17,19 @@ module Awsm::WASI
       nil
     end
 
-    # Blocks the calling fiber until ready.
-    def block : Nil
-      Pollable.wait([self] of Pollable)
+    # Blocks the calling fiber until ready. Raises `Component::LockedDown` if
+    # *interrupt* is ready first.
+    def block(interrupt : Pollable? = nil) : Nil
+      Pollable.wait([self] of Pollable, interrupt)
+    end
+
+    # Like the other overload, but raises `Component::LockedDown` if *interrupt*
+    # is ready first.
+    def self.wait(pollables : Array(Pollable), interrupt : Pollable?) : Array(Int32)
+      return wait(pollables) unless interrupt
+      ready = wait([interrupt] + pollables)
+      raise Component::LockedDown.new if ready.first == 0
+      ready.map(&.pred)
     end
 
     # Longest single sleep; longer deadlines are reached by sleeping again.
@@ -29,7 +39,11 @@ module Awsm::WASI
     # the indices of all ready entries.
     def self.wait(pollables : Array(Pollable)) : Array(Int32)
       ready = ready_indices(pollables)
-      return ready unless ready.empty?
+      unless ready.empty?
+        # Somebody who polls in a loop must not keep others from getting ready.
+        Fiber.yield
+        return ready
+      end
       waiter = Signal.waiter
       signals = pollables.compact_map(&.signal)
       signals.each(&.subscribe(waiter))

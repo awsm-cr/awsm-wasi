@@ -17,11 +17,11 @@ module Awsm::WASI::Preview2
       definition.func("now") { |call| now(call.host) }
       definition.func("resolution") { |_call| 1_u64 }
       definition.func("subscribe-duration") do |call|
-        Resources::POLLABLE.own(call.host, DeadlinePollable.after(call.u64(0)).as(Pollable))
+        Preview2.subscribe(call.host, DeadlinePollable.after(call.u64(0)))
       end
       definition.func("subscribe-instant") do |call|
         target, current = call.u64(0), now(call.host)
-        Resources::POLLABLE.own(call.host, DeadlinePollable.after(target > current ? target - current : 0_u64).as(Pollable))
+        Preview2.subscribe(call.host, DeadlinePollable.after(target > current ? target - current : 0_u64))
       end
     end
 

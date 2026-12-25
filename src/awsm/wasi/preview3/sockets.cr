@@ -109,7 +109,7 @@ module Awsm::WASI::Preview3
 
     private def tcp(definition) : Nil
       definition.fallible("[static]tcp-socket.create") do |call|
-        socket = Sockets::TCPSocket.new(call.host.config.tcp, Bindings::SocketInterfaces.family(call[0]))
+        socket = Bindings::SocketInterfaces.tcp_socket(call.host, call[0])
         Resources::TCP_SOCKET.own(call.host, TCPSocket.new(socket))
       end
       definition.fallible("[method]tcp-socket.bind") { |call| tcp(call).socket.bind(Bindings::SocketInterfaces.address(call[1])) }
@@ -167,7 +167,7 @@ module Awsm::WASI::Preview3
 
     private def udp(definition) : Nil
       definition.fallible("[static]udp-socket.create") do |call|
-        Resources::UDP_SOCKET.own(call.host, Sockets::UDPSocket.new(call.host.config.udp, Bindings::SocketInterfaces.family(call[0])))
+        Resources::UDP_SOCKET.own(call.host, Bindings::SocketInterfaces.udp_socket(call.host, call[0]))
       end
       definition.fallible("[method]udp-socket.bind") { |call| udp(call).bind(Bindings::SocketInterfaces.address(call[1])) }
       definition.fallible("[method]udp-socket.connect") { |call| udp(call).connect(Bindings::SocketInterfaces.address(call[1])) }

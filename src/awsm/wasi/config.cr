@@ -25,6 +25,10 @@ module Awsm::WASI
 
     property env : Hash(String, String) = {} of String => String
 
+    # The directory a component should resolve relative paths against, if it asks.
+    # It says nothing about what the component may open.
+    property cwd : String?
+
     # Standard streams. nil is an empty stdin or a discarded output.
     property stdin : ::IO?
     property stdout : ::IO?
@@ -75,6 +79,7 @@ module Awsm::WASI
     # Raises `ArgumentError` for arguments or variables no guest could receive.
     def validate : Nil
       args.each { |arg| check_text("argument", arg) }
+      cwd.try { |path| check_text("initial directory", path) }
       env.each do |key, value|
         check_text("environment variable", key)
         check_text("environment variable", value)

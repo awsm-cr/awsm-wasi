@@ -10,9 +10,7 @@ module Awsm::WASI::Preview1
       Write
     end
 
-    # One subscription, already failed when *errno* is set.
-    private record Subscription, userdata : UInt64, type : EventType, pollable : Pollable,
-      descriptor : Descriptor? = nil, errno : Errno = Errno::Success
+    private record Subscription, userdata : UInt64, type : EventType, pollable : Pollable, descriptor : Descriptor? = nil
 
     def poll_oneoff(subscriptions : UInt32, events : UInt32, count : UInt32, nevents : UInt32) : Nil
       raise CallError.new(Errno::Invalid) if count == 0 || count > MAX_SUBSCRIPTIONS
@@ -30,16 +28,10 @@ module Awsm::WASI::Preview1
     private def subscription(address : UInt32) : Subscription
       userdata = memory.read(UInt64, address)
       type = EventType.from_value?(memory.read(UInt8, address + 8)) || raise CallError.new(Errno::Invalid)
-      begin
-        return Subscription.new(userdata, type, clock_pollable(address + 16)) if type.clock?
-        descriptor = context.descriptor(memory.read(UInt32, address + 16))
-        require_rights(descriptor, Rights::PollFdReadwrite)
-        pollable = type.read? ? descriptor.readable : descriptor.writable
-        Subscription.new(userdata, type, pollable, descriptor)
-      rescue ex : CallError
-        # A bad subscription is reported as its own event, not as a failed call.
-        Subscription.new(userdata, type, ReadyPollable.new, errno: ex.errno)
-      end
+      return Subscription.new(userdata, type, clock_pollable(address + 16)) if type.clock?
+      descriptor = context.descriptor(memory.read(UInt32, address + 16))
+      require_rights(descriptor, Rights::PollFdReadwrite)
+      Subscription.new(userdata, type, type.read? ? descriptor.readable : descriptor.writable, descriptor)
     end
 
     private def clock_pollable(address : UInt32) : Pollable
@@ -60,7 +52,6 @@ module Awsm::WASI::Preview1
       event = Bytes.new(EVENT_SIZE)
       format = ::IO::ByteFormat::LittleEndian
       format.encode(subscription.userdata, event)
-      format.encode(subscription.errno.value, event + 8)
       event[10] = subscription.type.value
       if subscription.type.read? && (descriptor = subscription.descriptor)
         format.encode(descriptor.readable_bytes, event + 16)

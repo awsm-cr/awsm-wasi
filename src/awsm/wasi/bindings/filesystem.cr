@@ -111,10 +111,15 @@ module Awsm::WASI::Bindings
       when "now"       then FS::TimeUpdate::Now
       else
         timestamp = variant.payload.as(Component::Values::Record)
-        nanoseconds = timestamp["nanoseconds"].as(UInt32)
-        raise SystemError.new(ErrorCode::Invalid, "too many nanoseconds") if nanoseconds >= 1_000_000_000
-        Time.unix(seconds(timestamp)) + nanoseconds.nanoseconds
+        time(seconds(timestamp), timestamp["nanoseconds"].as(UInt32))
       end
+    end
+
+    # A whole second or more of nanoseconds counts on top of the seconds.
+    private def time(seconds : Int64, nanoseconds : UInt32) : Time
+      Time.unix(seconds) + nanoseconds.nanoseconds
+    rescue ArgumentError | OverflowError
+      raise SystemError.new(ErrorCode::Overflow, "timestamp out of range")
     end
   end
 

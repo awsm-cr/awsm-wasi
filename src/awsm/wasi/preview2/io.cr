@@ -26,22 +26,22 @@ module Awsm::WASI::Preview2
 
     private def poll(definition) : Nil
       definition.resource("pollable", Resources::POLLABLE)
-      definition.func("[method]pollable.ready") { |call| Resources::POLLABLE.get(call[0]).ready? }
-      definition.func("[method]pollable.block") { |call| Resources::POLLABLE.get(call[0]).block }
+      definition.func("[method]pollable.ready") { |call| Resources::POLLABLE.get(call[0]).pollable.ready? }
+      definition.func("[method]pollable.block") { |call| Resources::POLLABLE.get(call[0]).pollable.block(call.host.stopped) }
       definition.func("poll") do |call|
-        pollables = call.list(0).map { |handle| Resources::POLLABLE.get(handle).as(Pollable) }
+        pollables = call.list(0).map { |handle| Resources::POLLABLE.get(handle).pollable }
         raise Error::Trap.new("cannot poll an empty list") if pollables.empty?
-        V.list(Pollable.wait(pollables).map(&.to_u32!))
+        V.list(Pollable.wait(pollables, call.host.stopped).map(&.to_u32!))
       end
     end
 
     private def input(definition) : Nil
       streaming(definition, "[method]input-stream.read") { |call| input(call).read(call.u64(1)) }
-      streaming(definition, "[method]input-stream.blocking-read") { |call| input(call).blocking_read(call.u64(1)) }
+      streaming(definition, "[method]input-stream.blocking-read") { |call| input(call).blocking_read(call.u64(1), call.host.stopped) }
       streaming(definition, "[method]input-stream.skip") { |call| input(call).read(call.u64(1)).try(&.size.to_u64) }
-      streaming(definition, "[method]input-stream.blocking-skip") { |call| input(call).blocking_read(call.u64(1)).try(&.size.to_u64) }
+      streaming(definition, "[method]input-stream.blocking-skip") { |call| input(call).blocking_read(call.u64(1), call.host.stopped).try(&.size.to_u64) }
       definition.func("[method]input-stream.subscribe") do |call|
-        Resources::POLLABLE.own(call.host, input(call).source.as(Pollable))
+        Preview2.subscribe(call.host, input(call).source, Resources::INPUT_STREAM.handle(call[0]))
       end
     end
 
@@ -50,17 +50,17 @@ module Awsm::WASI::Preview2
       streaming(definition, "[method]output-stream.splice") { |call| splice(call, wait: false) }
       streaming(definition, "[method]output-stream.blocking-splice") { |call| splice(call, wait: true) }
       acting(definition, "[method]output-stream.write") { |call| output(call).write(call.bytes(1)) }
-      acting(definition, "[method]output-stream.blocking-write-and-flush") { |call| output(call).blocking_write_and_flush(call.bytes(1)) }
+      acting(definition, "[method]output-stream.blocking-write-and-flush") { |call| output(call).blocking_write_and_flush(call.bytes(1), call.host.stopped) }
       acting(definition, "[method]output-stream.flush") { |call| output(call).flush }
-      acting(definition, "[method]output-stream.blocking-flush") { |call| output(call).blocking_flush }
+      acting(definition, "[method]output-stream.blocking-flush") { |call| output(call).blocking_flush(call.host.stopped) }
       acting(definition, "[method]output-stream.write-zeroes") do |call|
         output(call).write(Bytes.new(Math.min(call.u64(1), Streams::CHUNK + 1)))
       end
       acting(definition, "[method]output-stream.blocking-write-zeroes-and-flush") do |call|
-        output(call).blocking_write_and_flush(Bytes.new(Math.min(call.u64(1), OutputStream::MAX_BLOCKING_WRITE + 1)))
+        output(call).blocking_write_and_flush(Bytes.new(Math.min(call.u64(1), OutputStream::MAX_BLOCKING_WRITE + 1)), call.host.stopped)
       end
       definition.func("[method]output-stream.subscribe") do |call|
-        Resources::POLLABLE.own(call.host, output(call).sink.as(Pollable))
+        Preview2.subscribe(call.host, output(call).sink, Resources::OUTPUT_STREAM.handle(call[0]))
       end
     end
 
@@ -73,7 +73,7 @@ module Awsm::WASI::Preview2
     end
 
     private def splice(call : Bindings::Call, wait : Bool) : UInt64?
-      output(call).splice(Resources::INPUT_STREAM.get(call[1]), call.u64(2), wait)
+      output(call).splice(Resources::INPUT_STREAM.get(call[1]), call.u64(2), wait, call.host.stopped)
     end
 
     # A function whose block returns nil once the stream is closed.

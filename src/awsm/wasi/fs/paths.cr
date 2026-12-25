@@ -1,6 +1,7 @@
 require "./path_resolver"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # Operations on guest paths, each resolved beneath a base directory with
   # `PathResolver`. Together with `Directory` this is the only way from a string
   # to a file, for every WASI version.
@@ -45,8 +46,7 @@ module Awsm::WASI::FS
     end
 
     def rmdir(base : Directory, path : String) : Nil
-      PathResolver.resolve(base, path, false) do |target|
-        target.stat if target.must_be_directory
+      PathResolver.resolve(base, path, false, slash_follows: false) do |target|
         target.parent.rmdir(target.name!)
       end
     end
@@ -86,10 +86,12 @@ module Awsm::WASI::FS
       end
     end
 
+    # Moves an entry. Links are never followed, not even with a trailing slash:
+    # what they point to is not the entry that was named.
     def rename(base : Directory, path : String, new_base : Directory, new_path : String) : Nil
-      PathResolver.resolve(base, path, false) do |source|
+      PathResolver.resolve(base, path, false, slash_follows: false) do |source|
         type = source.stat.type
-        PathResolver.resolve(new_base, new_path, false) do |target|
+        PathResolver.resolve(new_base, new_path, false, slash_follows: false) do |target|
           raise SystemError.new(ErrorCode::NotDirectory) if target.must_be_directory && !type.directory?
           source.parent.rename(source.name!(ErrorCode::Busy), target.parent, target.name!(ErrorCode::Busy))
         end

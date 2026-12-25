@@ -22,10 +22,12 @@ module Awsm::WASI::FS
     protected def initialize(@handle : HostHandle)
     end
 
+    # :inherit:
     def stat : Metadata
       @handle.stat
     end
 
+    # :inherit:
     def stat(name : String) : Metadata
       at(name) do |fd|
         stat = uninitialized LibC::Stat
@@ -34,10 +36,12 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def open_directory(name : String) : Directory
       HostDirectory.new(at(name) { |fd| open_at(fd, name, OPEN_DIRECTORY | LibC::O_NOFOLLOW) })
     end
 
+    # :inherit:
     def open_file(name : String, options : OpenOptions) : File
       handle = at(name) { |fd| open_at(fd, name, open_flags(options)) }
       type = handle.stat.type
@@ -48,10 +52,12 @@ module Awsm::WASI::FS
       HostFile.new(handle)
     end
 
+    # :inherit:
     def dup : Directory
       HostDirectory.new(@handle.use { |fd| open_at(fd, ".", OPEN_DIRECTORY) })
     end
 
+    # :inherit:
     def entries : Array(Entry)
       handle = @handle.use { |fd| HostHandle.check(LibAwsmAt.openat(fd, ".", OPEN_DIRECTORY)) }
       directory = LibAwsmAt.fdopendir(handle)
@@ -67,6 +73,7 @@ module Awsm::WASI::FS
       end
     end
 
+    # :inherit:
     def readlink(name : String) : String
       buffer = Bytes.new(PATH_BYTES)
       count = at(name) { |fd| HostHandle.check(LibAwsmAt.readlinkat(fd, name, buffer, buffer.size)) }
@@ -74,18 +81,22 @@ module Awsm::WASI::FS
       String.new(buffer[0, count])
     end
 
+    # :inherit:
     def symlink(target : String, name : String) : Nil
       at(name) { |fd| HostHandle.check(LibAwsmAt.symlinkat(target.check_no_null_byte, fd, name)) }
     end
 
+    # :inherit:
     def mkdir(name : String) : Nil
       at(name) { |fd| HostHandle.check(LibAwsmAt.mkdirat(fd, name, 0o777)) }
     end
 
+    # :inherit:
     def rmdir(name : String) : Nil
       at(name) { |fd| HostHandle.check(LibAwsmAt.unlinkat(fd, name, LibAwsmAt::AT_REMOVEDIR)) }
     end
 
+    # :inherit:
     def unlink(name : String) : Nil
       at(name) { |fd| HostHandle.check(LibAwsmAt.unlinkat(fd, name, 0)) }
     rescue ex : SystemError
@@ -94,23 +105,28 @@ module Awsm::WASI::FS
       raise SystemError.new(ErrorCode::IsDirectory)
     end
 
+    # :inherit:
     def rename(name : String, target : Directory, new_name : String) : Nil
       pair(name, target, new_name) { |from, to| LibAwsmAt.renameat(from, name, to, new_name) }
     end
 
+    # :inherit:
     def link(name : String, target : Directory, new_name : String) : Nil
       pair(name, target, new_name) { |from, to| LibAwsmAt.linkat(from, name, to, new_name, 0) }
     end
 
+    # :inherit:
     def set_times(accessed : Time | TimeUpdate, modified : Time | TimeUpdate) : Nil
       @handle.set_times(accessed, modified)
     end
 
+    # :inherit:
     def set_times(name : String, accessed : Time | TimeUpdate, modified : Time | TimeUpdate) : Nil
       times = HostHandle.timespecs(accessed, modified)
       at(name) { |fd| HostHandle.check(LibC.utimensat(fd, name, times, LibAwsmAt::AT_SYMLINK_NOFOLLOW)) }
     end
 
+    # :inherit:
     def sync(data_only : Bool = false) : Nil
       @handle.sync(data_only)
     end

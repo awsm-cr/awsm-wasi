@@ -1,3 +1,4 @@
+require "uri/punycode"
 require "../sockets/tcp_socket"
 require "../sockets/udp_socket"
 require "./definition"
@@ -58,15 +59,32 @@ module Awsm::WASI::Bindings
       end
     end
 
+    # A new socket of the family *value* on the granted network.
+    def tcp_socket(host : Host, value : Value) : Sockets::TCPSocket
+      Sockets::TCPSocket.new(granted(host.config.tcp), family(value))
+    end
+
+    # :ditto:
+    def udp_socket(host : Host, value : Value) : Sockets::UDPSocket
+      Sockets::UDPSocket.new(granted(host.config.udp), family(value))
+    end
+
+    private def granted(network : T?) : T forall T
+      network || raise SystemError.new(ErrorCode::Access, "no network was granted")
+    end
+
+    # What a host name consists of; those that are not ASCII were encoded.
+    private HOST_NAME = /\A[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?\z/i
+
     # Resolves a name with the resolver of the granted network.
     def resolve(host : Host, name : String) : Array(::Socket::IPAddress)
-      provider = host.config.tcp.try(&.provider) || raise SystemError.new(ErrorCode::Access, "no network was granted")
+      provider = granted(host.config.tcp).provider
       literal = name.lchop('[').rchop(']')
       if ::Socket::IPAddress.valid?(literal)
         return [::Socket::IPAddress.new(literal, 0)]
       end
-      valid = !name.empty? && name.bytesize <= 253 && name.each_char.none? { |char| char.whitespace? || char.control? || char.in?('/', ':', '@', '%', '[', ']') }
-      raise SystemError.new(ErrorCode::Invalid, "not a host name") unless valid
+      name = URI::Punycode.to_ascii(name)
+      raise SystemError.new(ErrorCode::Invalid, "not a host name") unless name.bytesize <= 254 && name.matches?(HOST_NAME)
       addresses = SystemError.translate { provider.resolve(name) }
       raise SystemError.new(ErrorCode::NoEntry, "unknown host") if addresses.empty?
       addresses

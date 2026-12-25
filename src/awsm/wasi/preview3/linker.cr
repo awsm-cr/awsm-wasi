@@ -14,6 +14,7 @@ module Awsm::WASI
     # Guests built for any 0.3.x release link against these definitions.
     VERSION = "0.3.0"
 
+    # Defines all interfaces of WASI 0.3 but `wasi:http`.
     def self.link(linker : Component::Linker) : Nil
       ClockInterfaces.define(linker)
       Bindings::RandomInterfaces.define(linker, VERSION, "get-insecure-seed", exact: false)

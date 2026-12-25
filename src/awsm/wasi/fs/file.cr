@@ -14,6 +14,7 @@ module Awsm::WASI::FS
     # Atomically writes at the end of the file and returns the byte count.
     abstract def append(buffer : Bytes) : Int32
 
+    # What is known about the file.
     abstract def stat : Metadata
 
     # Truncates or zero-extends the file.
@@ -22,6 +23,7 @@ module Awsm::WASI::FS
     # Flushes to stable storage; *data_only* skips metadata not needed to read it back.
     abstract def sync(data_only : Bool = false) : Nil
 
+    # Changes the timestamps.
     abstract def set_times(accessed : Time | TimeUpdate, modified : Time | TimeUpdate) : Nil
 
     abstract def close : Nil

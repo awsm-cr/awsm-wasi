@@ -56,9 +56,28 @@ module Awsm::WASI::Preview1
     LISTENER      = FdFdstatSetFlags | FdFilestatGet | PollFdReadwrite | SockAccept
     CONNECTION    = INPUT_STREAM | OUTPUT_STREAM | SockShutdown
 
+    # What reading and writing a file needs it to be opened for.
+    READING = FdRead
+    WRITING = FdWrite | FdAllocate | FdFilestatSetSize
+
     # Whether every right in *other* is present.
     def covers?(other : Rights) : Bool
       (other.value & ~value) == 0
+    end
+
+    # The error for lacking these rights. Like in POSIX, a file that was not
+    # opened for reading or writing is a bad descriptor for it.
+    def errno : Errno
+      case self
+      when .fd_read?, .fd_write?  then Errno::BadDescriptor
+      when .intersects?(MUTATING) then Errno::NotPermitted
+      else                             Errno::NotCapable
+      end
+    end
+
+    # :nodoc:
+    def intersects?(other : Rights) : Bool
+      (value & other.value) != 0
     end
   end
 end

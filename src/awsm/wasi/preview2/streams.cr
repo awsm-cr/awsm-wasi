@@ -34,12 +34,13 @@ module Awsm::WASI::Preview2
       nil
     end
 
-    # Like `#read`, waiting for at least one byte.
-    def blocking_read(length : UInt64) : Bytes?
+    # Like `#read`, waiting for at least one byte. See `Pollable#block` for
+    # *interrupt*.
+    def blocking_read(length : UInt64, interrupt : Pollable? = nil) : Bytes?
       loop do
         bytes = read(length)
         return bytes if bytes.nil? || !bytes.empty? || length == 0
-        @source.block
+        @source.block(interrupt)
       end
     end
 
@@ -79,30 +80,31 @@ module Awsm::WASI::Preview2
       !attempt { @sink.flush; true }.nil?
     end
 
-    # Writes everything and waits until it is delivered.
-    def blocking_write_and_flush(bytes : Bytes) : Bool
+    # Writes everything and waits until it is delivered. See `Pollable#block` for
+    # *interrupt*.
+    def blocking_write_and_flush(bytes : Bytes, interrupt : Pollable? = nil) : Bool
       raise Error::Trap.new("cannot write more than #{MAX_BLOCKING_WRITE} bytes at once") if bytes.size > MAX_BLOCKING_WRITE
       @permitted = 0_u64
-      !attempt { @sink.write_all(bytes); @sink.deliver; true }.nil?
+      !attempt { @sink.write_all(bytes, interrupt); @sink.deliver(interrupt); true }.nil?
     end
 
-    def blocking_flush : Bool
+    def blocking_flush(interrupt : Pollable? = nil) : Bool
       @permitted = 0_u64
-      !attempt { @sink.deliver; true }.nil?
+      !attempt { @sink.deliver(interrupt); true }.nil?
     end
 
     # Moves up to *length* bytes from *source*, waiting for both with *wait*.
     # Returns nil if either stream is closed.
-    def splice(source : InputStream, length : UInt64, wait : Bool) : UInt64?
+    def splice(source : InputStream, length : UInt64, wait : Bool, interrupt : Pollable? = nil) : UInt64?
       return check_write && 0_u64 if length == 0
       room = check_write || return nil
       while wait && room == 0
-        @sink.block
+        @sink.block(interrupt)
         room = check_write || return nil
       end
       return 0_u64 if room == 0
       limit = Math.min(length, room)
-      bytes = (wait ? source.blocking_read(limit) : source.read(limit)) || return nil
+      bytes = (wait ? source.blocking_read(limit, interrupt) : source.read(limit)) || return nil
       write(bytes) ? bytes.size.to_u64 : nil
     end
 

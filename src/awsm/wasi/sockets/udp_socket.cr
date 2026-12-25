@@ -1,6 +1,6 @@
 require "../streams/prefetch"
 require "./address"
-require "./system_socket"
+require "./udp_backend"
 
 module Awsm::WASI::Sockets
   # A UDP socket as component guests see it, on a `VSock` network.
@@ -14,16 +14,13 @@ module Awsm::WASI::Sockets
     getter hop_limit : UInt8 = 64_u8
     getter receive_buffer : UInt64 = 65_536_u64
     getter send_buffer : UInt64 = 65_536_u64
-    @socket : VSock::UDP::Socket?
+    @socket : UDPBackend?
     @incoming : Prefetch(Datagram)?
     @remote : ::Socket::IPAddress?
-
-    # Whether the address was chosen by the guest.
-    @bound_explicitly = false
     @closed = false
 
-    # A socket on *network*, or one that is denied everything if that is nil.
-    def initialize(@network : VSock::UDP::Network?, @family : ::Socket::Family)
+    # A socket on *network*.
+    def initialize(@network : VSock::UDP::Network, @family : ::Socket::Family)
     end
 
     def bound? : Bool
@@ -34,21 +31,19 @@ module Awsm::WASI::Sockets
       Address.check_local(address, family)
       raise SystemError.new(ErrorCode::InvalidState, "already bound") if bound?
       open(address)
-      @bound_explicitly = true
     end
 
     # Restricts the socket to one peer.
     def connect(address : ::Socket::IPAddress) : Nil
       Address.check_remote(address, family)
-      unless @bound_explicitly
-        release
-        open(local_address_towards(address))
-      end
+      open(Address.unspecified(family)) unless bound?
+      SystemError.translate { socket.connect(address) }
       @remote = address
     end
 
     def disconnect : Nil
       remote_address
+      SystemError.translate { socket.disconnect }
       @remote = nil
     end
 
@@ -72,7 +67,7 @@ module Awsm::WASI::Sockets
       Address.check_remote(target, family)
       raise SystemError.new(ErrorCode::MessageSize) if data.size > MAX_DATAGRAM
       open(Address.unspecified(family)) unless bound?
-      SystemError.translate { socket.send(data, to: target) }
+      SystemError.translate { socket.send(data, target) }
     end
 
     # Ready when `#try_receive` may have a datagram.
@@ -97,9 +92,9 @@ module Awsm::WASI::Sockets
       end
     end
 
-    # The hop limit is remembered but vsock has no way to apply it.
     def hop_limit=(value : UInt8)
       @hop_limit = positive(value)
+      SystemError.translate { @socket.try(&.hop_limit=(hop_limit.to_i)) }
     end
 
     def receive_buffer=(value : UInt64)
@@ -117,20 +112,14 @@ module Awsm::WASI::Sockets
       release
     end
 
-    private def socket : VSock::UDP::Socket
+    private def socket : UDPBackend
       @socket || raise SystemError.new(ErrorCode::InvalidState, "not bound")
-    end
-
-    private def network : VSock::UDP::Network
-      @network || raise SystemError.new(ErrorCode::Access, "no network was granted")
     end
 
     private def open(address : ::Socket::IPAddress) : Nil
       raise SystemError.new(ErrorCode::BadDescriptor) if @closed
-      socket = SystemError.translate do
-        network.socket.new(family).tap(&.bind(address))
-      end
-      @socket = socket
+      socket = @socket = SystemError.translate { UDPBackend.open(@network, address) }
+      self.hop_limit = hop_limit
       buffer = Bytes.new(65_536)
       @incoming = Prefetch(Datagram).new(-> {
         size, sender = socket.receive(buffer)
@@ -145,25 +134,9 @@ module Awsm::WASI::Sockets
       @socket = @incoming = nil
     end
 
-    # Which local address the system would use to reach *remote*. Nothing is
-    # sent to find out.
-    private def local_address_towards(remote : ::Socket::IPAddress) : ::Socket::IPAddress
-      return Address.unspecified(family) unless network.provider.class == VSock::UDP::Providers::System
-      SystemError.translate do
-        probe = ::UDPSocket.new(family)
-        begin
-          probe.connect(remote)
-          ::Socket::IPAddress.new(probe.local_address.address, 0)
-        ensure
-          probe.close
-        end
-      end
-    end
-
     private def apply_buffers : Nil
       @socket.try do |socket|
-        socket.recv_buffer_size = receive_buffer.to_i
-        socket.send_buffer_size = send_buffer.to_i
+        socket.set_buffers(receive_buffer.to_i, send_buffer.to_i)
       end
     rescue ::Socket::Error
       # They are hints; a system that refuses one is still usable.
