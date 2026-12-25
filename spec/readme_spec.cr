@@ -8,6 +8,16 @@ private PROGRAM = (
   "11010041000b0b080000000300000068690a"
 ).hexbytes
 
+# A component whose `run` returns successfully.
+private COMPONENT = <<-WAT
+  (component
+    (core module $program (func (export "run") (result i32) i32.const 0))
+    (core instance $program (instantiate $program))
+    (func $run (result (result)) (canon lift (core func $program "run")))
+    (instance $command (export "run" (func $run)))
+    (export "wasi:cli/run@0.2.0" (instance $command)))
+  WAT
+
 # Compiles and runs the Crystal snippets of README.md, as a reader would.
 private def run_snippets(directory : String) : Array({String, String})
   root = File.expand_path("..", __DIR__)
@@ -27,7 +37,9 @@ describe "README.md" do
     Dir.mkdir_p(directory)
     begin
       File.write(File.join(directory, "program.wasm"), PROGRAM)
-      run_snippets(directory).should eq [{"hi\nexit code: 3\n", ""}]
+      component = Awsm::Component::Text::Parser.parse(COMPONENT)
+      File.write(File.join(directory, "component.wasm"), Awsm::Component::Binary::Encoder.encode(component))
+      run_snippets(directory).should eq [{"hi\nexit code: 3\n", ""}, {"succeeded\n", ""}]
     ensure
       FileUtils.rm_rf(directory)
     end
