@@ -43,8 +43,12 @@ module Awsm::WASI
     # Returns 0 at the end of the stream. With *peek* the bytes stay buffered.
     def read(slice : Bytes, peek : Bool = false) : Int32
       return 0 if slice.empty?
-      signal.wait_until { ready? }
-      try_read(slice, peek) || 0
+      loop do
+        signal.wait_until { ready? }
+        # Another thread may have been faster. That is not the end of the stream.
+        count = try_read(slice, peek)
+        return count if count
+      end
     end
 
     # Like `#read`, but returns nil instead of blocking.
