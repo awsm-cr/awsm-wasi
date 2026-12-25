@@ -1,9 +1,9 @@
 require "sync/rw_lock"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # The single vfs handle behind every guest descriptor for one file.
   # Counts are guarded by the volume's lock, the handle by the node's own.
-  # :nodoc:
   class VFSNode
     # Path the content is stored under; nil once unlinked.
     property path : String?

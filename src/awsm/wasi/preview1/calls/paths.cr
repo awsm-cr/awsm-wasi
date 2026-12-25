@@ -14,8 +14,8 @@ module Awsm::WASI::Preview1
     Truncate
   end
 
-  # Calls that take a path. Each checks rights, then acts through `FS::Paths`.
   # :nodoc:
+  # Calls that take a path. Each checks rights, then acts through `FS::Paths`.
   module Paths
     def path_create_directory(fd : UInt32, path : UInt32, path_len : UInt32) : Nil
       FS::Paths.mkdir(base(fd, Rights::PathCreateDirectory), memory.string(path, path_len))

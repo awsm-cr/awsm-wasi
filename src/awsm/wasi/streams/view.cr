@@ -2,8 +2,8 @@ require "./input"
 require "./output"
 
 module Awsm::WASI::Streams
-  # An input that belongs to something else, to which the block closes it.
   # :nodoc:
+  # An input that belongs to something else, to which the block closes it.
   class InputView < Input
     def initialize(@input : Input, &@on_close : ->)
     end
@@ -25,8 +25,8 @@ module Awsm::WASI::Streams
     end
   end
 
-  # An output that belongs to something else, to which the block closes it.
   # :nodoc:
+  # An output that belongs to something else, to which the block closes it.
   class OutputView < Output
     def initialize(@output : Output, &@on_close : ->)
     end

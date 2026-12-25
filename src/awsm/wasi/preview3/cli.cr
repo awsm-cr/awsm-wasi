@@ -2,8 +2,8 @@ require "../streams/view"
 require "./resources"
 
 module Awsm::WASI::Preview3
-  # The imports of `wasi:cli`.
   # :nodoc:
+  # The imports of `wasi:cli`.
   module CLIInterfaces
     extend self
 

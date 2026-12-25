@@ -1,8 +1,8 @@
 require "./clocks"
 
 module Awsm::WASI::Preview3
-  # `wasi:filesystem`.
   # :nodoc:
+  # `wasi:filesystem`.
   module FilesystemInterfaces
     extend self
 

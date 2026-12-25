@@ -212,8 +212,8 @@ module Awsm::WASI::Sockets
     # Longest wait for unsent data when closing.
     private LINGER = 5.seconds
 
-    # Closes the socket once written data was sent, for at most a few seconds.
     # :nodoc:
+    # Closes the socket once written data was sent, for at most a few seconds.
     def dispose : Nil
       return if @state.closed?
       @state = State::Closed

@@ -1,8 +1,8 @@
 require "./poll"
 
 module Awsm::WASI
-  # Becomes ready once and stays so.
   # :nodoc:
+  # Becomes ready once and stays so.
   class Latch < Pollable
     getter signal : Signal = Signal.new
     @open = Atomic(Bool).new(false)

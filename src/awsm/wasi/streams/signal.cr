@@ -1,9 +1,9 @@
 require "sync/rw_lock"
 
 module Awsm::WASI
+  # :nodoc:
   # Wakes fibers waiting for a state change. It carries no state itself:
   # waiters subscribe, re-check their condition, then block.
-  # :nodoc:
   class Signal
     alias Waiter = Channel(Nil)
 

@@ -54,8 +54,8 @@ module Awsm::WASI::Preview1
     {% end %}
   end
 
-  # Runs one call and reports its outcome as an errno.
   # :nodoc:
+  # Runs one call and reports its outcome as an errno.
   def self.errno(&) : Errno
     SystemError.translate { yield }
     Errno::Success

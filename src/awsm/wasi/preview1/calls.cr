@@ -18,11 +18,11 @@ module Awsm::WASI::Preview1
     Preview1
   end
 
+  # :nodoc:
   # One system call in progress. Every public method of the included modules is
   # a WASI function: its parameter types define the core signature and
   # `Linker` registers it. Methods return normally for `success` and raise
   # `CallError` or `SystemError` for any other errno.
-  # :nodoc:
   struct Calls
     include Environment
     include Clock

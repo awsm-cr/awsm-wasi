@@ -2,9 +2,9 @@ require "../streams/output"
 require "../bindings/definition"
 
 module Awsm::WASI::Preview2
+  # :nodoc:
   # An `input-stream`: a source with the rule that a failure is reported once and
   # the stream is closed from then on.
-  # :nodoc:
   class InputStream
     getter source : Streams::Input
 
@@ -48,8 +48,8 @@ module Awsm::WASI::Preview2
     end
   end
 
-  # An `output-stream`, which enforces that guests ask for permission to write.
   # :nodoc:
+  # An `output-stream`, which enforces that guests ask for permission to write.
   class OutputStream
     getter sink : Streams::Output
 

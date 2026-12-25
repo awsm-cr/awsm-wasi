@@ -2,10 +2,10 @@ require "./poll"
 require "../system_error"
 
 module Awsm::WASI
+  # :nodoc:
   # Turns a blocking call that produces items, such as accepting connections,
   # into something a guest can poll. One item is fetched ahead of the guest, and
   # only once it asked.
-  # :nodoc:
   class Prefetch(T) < Pollable
     getter signal : Signal = Signal.new
 

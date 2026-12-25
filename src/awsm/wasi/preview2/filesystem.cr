@@ -1,8 +1,8 @@
 require "./resources"
 
 module Awsm::WASI::Preview2
-  # `wasi:filesystem`.
   # :nodoc:
+  # `wasi:filesystem`.
   module FilesystemInterfaces
     extend self
 

@@ -3,13 +3,13 @@ require "../streams/latch"
 require "../streams/output"
 
 module Awsm::WASI
+  # :nodoc:
   # Moves data between the streams of a guest and those of the host.
   #
   # Each transfer runs on a fiber of its own until the data ends, the other side
   # goes away or something fails, and reports that through a
   # `future<result<_, error-code>>`. The data of the host is only fetched when
   # the guest asks for it.
-  # :nodoc:
   class Transfers
     private alias Value = Component::Value
     private alias V = Component::V

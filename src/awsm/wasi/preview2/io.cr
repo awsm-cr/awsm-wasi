@@ -1,8 +1,8 @@
 require "./resources"
 
 module Awsm::WASI::Preview2
-  # `wasi:io`.
   # :nodoc:
+  # `wasi:io`.
   module IOInterfaces
     extend self
 

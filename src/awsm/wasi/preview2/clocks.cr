@@ -1,8 +1,8 @@
 require "./resources"
 
 module Awsm::WASI::Preview2
-  # `wasi:clocks`.
   # :nodoc:
+  # `wasi:clocks`.
   module ClockInterfaces
     extend self
 

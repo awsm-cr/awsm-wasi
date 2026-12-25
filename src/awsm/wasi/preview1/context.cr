@@ -39,8 +39,8 @@ module Awsm::WASI::Preview1
       @lock.read { @descriptors[number]? } || raise CallError.new(Errno::BadDescriptor)
     end
 
-    # Stores *descriptor* under the lowest free number.
     # :nodoc:
+    # Stores *descriptor* under the lowest free number.
     def insert(descriptor : Descriptor) : UInt32
       number = @lock.write do
         next nil if @descriptors.size >= @config.max_descriptors
@@ -61,8 +61,8 @@ module Awsm::WASI::Preview1
       @lock.write { @descriptors.delete(number) } || raise CallError.new(Errno::BadDescriptor)
     end
 
-    # Moves *from* onto the open descriptor *to*, closing what was there.
     # :nodoc:
+    # Moves *from* onto the open descriptor *to*, closing what was there.
     def renumber(from : UInt32, to : UInt32) : Nil
       replaced = @lock.write do
         source = @descriptors[from]?

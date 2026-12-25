@@ -2,8 +2,8 @@ require "./system_socket"
 require "../system_error"
 
 module Awsm::WASI::Sockets
-  # What a TCP socket does before it is connected or listening, on some network.
   # :nodoc:
+  # What a TCP socket does before it is connected or listening, on some network.
   abstract class TCPBackend
     # The backend for a socket on *network*. Networks other than the plain
     # operating system, which includes filtered ones, are only used through vsock.

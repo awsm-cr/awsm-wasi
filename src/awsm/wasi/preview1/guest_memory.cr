@@ -2,8 +2,8 @@ require "../system_error"
 require "./errno"
 
 module Awsm::WASI::Preview1
-  # Ends the current call with a specific errno.
   # :nodoc:
+  # Ends the current call with a specific errno.
   class CallError < Error::Base
     getter errno : Errno
 
@@ -12,9 +12,9 @@ module Awsm::WASI::Preview1
     end
   end
 
+  # :nodoc:
   # Little-endian access to the calling guest's linear memory. Any pointer
   # outside it ends the call with `Errno::Fault`.
-  # :nodoc:
   struct GuestMemory
     # Bytes moved by a single read or write call; guests must handle short counts.
     MAX_TRANSFER = 1 << 20

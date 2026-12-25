@@ -9,8 +9,8 @@ module Awsm::WASI::Preview2
   # :nodoc:
   alias Value = Component::Value
 
-  # The resource types of WASI 0.2, shared by all interfaces that use them.
   # :nodoc:
+  # The resource types of WASI 0.2, shared by all interfaces that use them.
   module Resources
     POLLABLE         = ResourceKind(Pollable).new("pollable")
     ERROR            = ResourceKind(Exception).new("error")
@@ -28,19 +28,19 @@ module Awsm::WASI::Preview2
     ADDRESS_STREAM   = ResourceKind(AddressStream).new("resolve-address-stream")
   end
 
-  # The one network a guest can name; what it reaches is up to the `Config`.
   # :nodoc:
+  # The one network a guest can name; what it reaches is up to the `Config`.
   class Network
   end
 
-  # Hands an input to the guest.
   # :nodoc:
+  # Hands an input to the guest.
   def self.input_stream(host : Host, source : Streams::Input) : Component::Resource
     Resources::INPUT_STREAM.own(host, InputStream.new(source))
   end
 
-  # Hands an output to the guest.
   # :nodoc:
+  # Hands an output to the guest.
   def self.output_stream(host : Host, sink : Streams::Output) : Component::Resource
     Resources::OUTPUT_STREAM.own(host, OutputStream.new(sink))
   end

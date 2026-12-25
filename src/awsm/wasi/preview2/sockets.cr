@@ -2,8 +2,8 @@ require "../streams/task"
 require "./resources"
 
 module Awsm::WASI::Preview2
-  # The operations of WASI 0.2 that are started and finished by separate calls.
   # :nodoc:
+  # The operations of WASI 0.2 that are started and finished by separate calls.
   module TwoStep
     # The started operation that was not finished yet.
     @started : String?
@@ -78,8 +78,8 @@ module Awsm::WASI::Preview2
     end
   end
 
-  # One direction of a UDP socket, usable until the socket is connected anew.
   # :nodoc:
+  # One direction of a UDP socket, usable until the socket is connected anew.
   class DatagramStream
     getter socket : Sockets::UDPSocket
     property permitted : UInt64 = 0_u64
@@ -88,8 +88,8 @@ module Awsm::WASI::Preview2
     end
   end
 
-  # The addresses of a host name, once they are known.
   # :nodoc:
+  # The addresses of a host name, once they are known.
   class AddressStream
     getter task : Task(Array(::Socket::IPAddress))
 
@@ -103,8 +103,8 @@ module Awsm::WASI::Preview2
     end
   end
 
-  # `wasi:sockets`.
   # :nodoc:
+  # `wasi:sockets`.
   module SocketInterfaces
     extend self
 

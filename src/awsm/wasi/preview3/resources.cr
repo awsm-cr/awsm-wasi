@@ -11,8 +11,8 @@ module Awsm::WASI::Preview3
   # :nodoc:
   alias Types = Component::Types
 
-  # The resource types of WASI 0.3, shared by all interfaces that use them.
   # :nodoc:
+  # The resource types of WASI 0.3, shared by all interfaces that use them.
   module Resources
     TERMINAL_INPUT  = ResourceKind(Bindings::CLIInterfaces::Terminal).new("terminal-input")
     TERMINAL_OUTPUT = ResourceKind(Bindings::CLIInterfaces::Terminal).new("terminal-output")
@@ -21,15 +21,15 @@ module Awsm::WASI::Preview3
     UDP_SOCKET      = ResourceKind(Sockets::UDPSocket).new("udp-socket")
   end
 
-  # A variant type whose cases have no payload, except for `other(option<string>)`.
   # :nodoc:
+  # A variant type whose cases have no payload, except for `other(option<string>)`.
   def self.open_variant(names : Enumerable(String)) : Types::VariantType
     cases = names.uniq.map { |name| Types::Case.new(name, nil) }
     Types::VariantType.new(cases.to_a << Types::Case.new("other", Types::OptionType.new(Types::STRING)))
   end
 
-  # The case called *name*, or `other` if there is none.
   # :nodoc:
+  # The case called *name*, or `other` if there is none.
   def self.case_or_other(name : String?, message : String?) : Value
     name ? V.variant(name) : V.variant("other", V.option(message))
   end

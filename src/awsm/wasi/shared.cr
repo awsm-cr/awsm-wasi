@@ -1,9 +1,9 @@
 require "sync/rw_lock"
 
 module Awsm::WASI
+  # :nodoc:
   # An object with several users, such as a file and the streams that were made
   # from it. It is disposed of when the last of them closes it.
-  # :nodoc:
   module Shared
     @users = Atomic(Int32).new(1)
 

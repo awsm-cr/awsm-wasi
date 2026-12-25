@@ -2,8 +2,8 @@ require "../streams/view"
 require "./resources"
 
 module Awsm::WASI::Preview3
-  # A TCP socket whose two directions can each be used by one stream.
   # :nodoc:
+  # A TCP socket whose two directions can each be used by one stream.
   class TCPSocket
     getter socket : Sockets::TCPSocket
     @receiving = false
@@ -46,8 +46,8 @@ module Awsm::WASI::Preview3
     end
   end
 
-  # `wasi:sockets`.
   # :nodoc:
+  # `wasi:sockets`.
   module SocketInterfaces
     extend self
 

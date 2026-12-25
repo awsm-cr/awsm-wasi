@@ -2,8 +2,8 @@ require "vsock"
 require "../streams/prefetch"
 
 module Awsm::WASI
-  # Adds readiness and non-blocking accept to a listening socket.
   # :nodoc:
+  # Adds readiness and non-blocking accept to a listening socket.
   class TCPAcceptor < Pollable
     getter server : VSock::TCP::Server
     @connections : Prefetch(VSock::TCP::Socket)

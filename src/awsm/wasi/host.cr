@@ -30,8 +30,8 @@ module Awsm::WASI
     # :nodoc:
     getter started : Time::Instant = Time.instant
 
-    # The same for the whole life of the guest, as WASI wants.
     # :nodoc:
+    # The same for the whole life of the guest, as WASI wants.
     getter insecure_seed : {UInt64, UInt64}
 
     @store : Component::Store?
@@ -62,14 +62,14 @@ module Awsm::WASI
       settle(LINGER)
     end
 
-    # Waits until no transfer is running, for at most *limit*.
     # :nodoc:
+    # Waits until no transfer is running, for at most *limit*.
     def settle(limit : Time::Span) : Nil
       Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + limit)] of Pollable)
     end
 
-    # Runs a transfer between the guest and the host on a fiber of its own.
     # :nodoc:
+    # Runs a transfer between the guest and the host on a fiber of its own.
     def transfer(store : Component::Store, &work : ->) : Nil
       @lock.write { @store = store }
       @transfers.add(1)
@@ -103,8 +103,8 @@ module Awsm::WASI
       @transfers.get > 0
     end
 
-    # Counts an object given to the guest, and closes it with the host.
     # :nodoc:
+    # Counts an object given to the guest, and closes it with the host.
     def track(object : T) : HandleTo(T) forall T
       handle = HandleTo(T).new(self, object)
       full = @lock.write do
@@ -122,8 +122,8 @@ module Awsm::WASI
       @lock.write { @handles.delete(handle) }
     end
 
-    # An object in the hands of the guest.
     # :nodoc:
+    # An object in the hands of the guest.
     abstract class Handle
       abstract def close : Nil
     end
@@ -152,9 +152,9 @@ module Awsm::WASI
     end
   end
 
+  # :nodoc:
   # A WASI resource type backed by host objects of type `T`, which are closed when
   # the guest drops their last handle.
-  # :nodoc:
   class ResourceKind(T)
     getter type : Component::HostResource(Host::HandleTo(T))
 

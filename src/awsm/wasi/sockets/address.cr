@@ -2,8 +2,8 @@ require "socket"
 require "../system_error"
 
 module Awsm::WASI::Sockets
-  # The checks WASI prescribes for addresses. All raise `ErrorCode::Invalid`.
   # :nodoc:
+  # The checks WASI prescribes for addresses. All raise `ErrorCode::Invalid`.
   module Address
     extend self
 

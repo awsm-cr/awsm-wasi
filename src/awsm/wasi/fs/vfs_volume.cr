@@ -3,6 +3,7 @@ require "sync/rw_lock"
 require "./file"
 
 module Awsm::WASI::FS
+  # :nodoc:
   # A vfs filesystem shared by all capabilities derived from one preopen.
   #
   # vfs is path based and lets every `open` buffer its own copy of a file, so
@@ -12,7 +13,6 @@ module Awsm::WASI::FS
   # last close, and before operations that read the file by path.
   #
   # Paths passed in are absolute, normalized, and contain no symbolic links.
-  # :nodoc:
   class VFSVolume
     # Largest file a guest may create; vfs backends may hold files in memory.
     DEFAULT_MAX_FILE_SIZE = 1_u64 << 30

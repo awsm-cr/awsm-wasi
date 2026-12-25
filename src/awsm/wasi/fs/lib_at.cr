@@ -3,8 +3,8 @@ require "c/dirent"
 require "c/sys/stat"
 
 {% if flag?(:unix) %}
-  # Directory-relative system calls missing from Crystal's `LibC`.
   # :nodoc:
+  # Directory-relative system calls missing from Crystal's `LibC`.
   lib LibAwsmAt
     {% if flag?(:darwin) %}
       AT_SYMLINK_NOFOLLOW = 0x20

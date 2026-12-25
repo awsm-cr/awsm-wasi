@@ -2,8 +2,8 @@ require "./descriptor"
 require "../sockets/tcp_acceptor"
 
 module Awsm::WASI::Preview1
-  # A listening socket granted by the host.
   # :nodoc:
+  # A listening socket granted by the host.
   class ListenerDescriptor < Descriptor
     def initialize(server : VSock::TCP::Server)
       @acceptor = TCPAcceptor.new(server)
@@ -30,8 +30,8 @@ module Awsm::WASI::Preview1
     end
   end
 
-  # An accepted TCP connection.
   # :nodoc:
+  # An accepted TCP connection.
   class ConnectionDescriptor < Descriptor
     def initialize(@socket : VSock::TCP::Socket, rights : Rights, flags : DescriptorFlags)
       @source = InputSource.new(@socket)

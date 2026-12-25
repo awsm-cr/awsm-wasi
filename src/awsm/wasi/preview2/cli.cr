@@ -1,8 +1,8 @@
 require "./resources"
 
 module Awsm::WASI::Preview2
-  # The imports of `wasi:cli`.
   # :nodoc:
+  # The imports of `wasi:cli`.
   module CLIInterfaces
     extend self
 

@@ -12,9 +12,9 @@ require "../system_error"
 {% end %}
 
 module Awsm::WASI::FS
+  # :nodoc:
   # An owned operating-system file descriptor. The read lock keeps the number
   # from being closed, and so reused, while a system call is using it.
-  # :nodoc:
   class HostHandle
     def initialize(@fd : LibC::Int)
       @lock = Sync::RWLock.new

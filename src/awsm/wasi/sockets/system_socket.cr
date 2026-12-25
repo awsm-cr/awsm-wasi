@@ -2,8 +2,8 @@ require "socket"
 require "vsock"
 
 module Awsm::WASI::Sockets
-  # Options that Crystal's sockets keep to themselves.
   # :nodoc:
+  # Options that Crystal's sockets keep to themselves.
   module SystemOptions
     {% if flag?(:darwin) || flag?(:bsd) %}
       private IP_TTL            = 4
@@ -27,9 +27,9 @@ module Awsm::WASI::Sockets
     end
   end
 
+  # :nodoc:
   # A TCP socket of the operating system. Unlike what vsock offers, it can be
   # bound first and then either listen or connect.
-  # :nodoc:
   class SystemTCPSocket < ::TCPServer
     include SystemOptions
 

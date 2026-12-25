@@ -1,8 +1,8 @@
 require "../host"
 
 module Awsm::WASI
-  # What the component bindings of WASI 0.2 and 0.3 have in common.
   # :nodoc:
+  # What the component bindings of WASI 0.2 and 0.3 have in common.
   module Bindings
     alias Value = Component::Value
     alias V = Component::V

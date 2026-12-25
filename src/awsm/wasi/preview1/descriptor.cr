@@ -38,9 +38,9 @@ module Awsm::WASI::Preview1
     Sync
   end
 
+  # :nodoc:
   # An entry of the guest's descriptor table. Operations a kind of descriptor
   # does not support fail with the errno POSIX prescribes.
-  # :nodoc:
   abstract class Descriptor
     property rights : Rights
     property inheriting : Rights
@@ -78,8 +78,8 @@ module Awsm::WASI::Preview1
     end
   end
 
-  # A directory, preopened when it has a *name*.
   # :nodoc:
+  # A directory, preopened when it has a *name*.
   class DirectoryDescriptor < Descriptor
     getter directory : FS::Directory
     getter name : String?
@@ -114,8 +114,8 @@ module Awsm::WASI::Preview1
     end
   end
 
-  # An open file with its own cursor.
   # :nodoc:
+  # An open file with its own cursor.
   class FileDescriptor < Descriptor
     getter file : FS::File
     getter type : FileType
@@ -203,8 +203,8 @@ module Awsm::WASI::Preview1
     end
   end
 
-  # Standard input, or any other one-way source of bytes.
   # :nodoc:
+  # Standard input, or any other one-way source of bytes.
   class InputDescriptor < Descriptor
     def initialize(@source : InputSource, rights : Rights = Rights::INPUT_STREAM)
       super(rights)
@@ -232,8 +232,8 @@ module Awsm::WASI::Preview1
     end
   end
 
-  # Standard output or error; nil discards.
   # :nodoc:
+  # Standard output or error; nil discards.
   class OutputDescriptor < Descriptor
     def initialize(@io : ::IO?)
       super(Rights::OUTPUT_STREAM)
