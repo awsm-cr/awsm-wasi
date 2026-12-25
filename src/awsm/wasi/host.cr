@@ -77,7 +77,13 @@ module Awsm::WASI
     # :nodoc:
     # Waits until no transfer is running, for at most *limit*.
     def settle(limit : Time::Span) : Nil
-      Pollable.wait([Idle.new(self), DeadlinePollable.new(Time.instant + limit)] of Pollable)
+      settle(DeadlinePollable.new(Time.instant + limit))
+    end
+
+    # :nodoc:
+    # Waits until no transfer is running or *interrupt* is ready.
+    def settle(interrupt : Pollable) : Nil
+      Pollable.wait([Idle.new(self), interrupt] of Pollable)
     end
 
     # Transfers, and calls in progress, there may be for each resource the guest
