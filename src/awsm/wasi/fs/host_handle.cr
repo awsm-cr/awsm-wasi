@@ -3,6 +3,14 @@ require "./lib_at"
 require "./types"
 require "../system_error"
 
+{% if flag?(:darwin) && flag?(:x86_64) %}
+  # Crystal's bindings for Intel Macs predate these functions.
+  lib LibC
+    fun futimens(fd : Int, times : Timespec[2]) : Int
+    fun utimensat(fd : Int, path : Char*, times : Timespec[2], flag : Int) : Int
+  end
+{% end %}
+
 module Awsm::WASI::FS
   # An owned operating-system file descriptor. The read lock keeps the number
   # from being closed, and so reused, while a system call is using it.
