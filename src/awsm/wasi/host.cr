@@ -1,4 +1,5 @@
 require "awsm-component-runtime"
+require "./allowance"
 require "./config"
 require "./streams/input_source"
 require "./streams/latch"
@@ -35,6 +36,10 @@ module Awsm::WASI
     # The same for the whole life of the guest, as WASI wants.
     getter insecure_seed : {UInt64, UInt64}
 
+    # :nodoc:
+    # For work that may outlast the resource it was started with.
+    getter leftovers : Allowance
+
     @store : Component::Store?
 
     def initialize(@config : Config = Config.new)
@@ -47,6 +52,7 @@ module Awsm::WASI
       @lock = Sync::RWLock.new
       @transfers = Atomic(Int32).new(0)
       @idle = Signal.new
+      @leftovers = Allowance.new(@config.max_descriptors)
     end
 
     # :nodoc:

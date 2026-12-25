@@ -104,6 +104,7 @@ module Awsm::WASI::Preview1
 
     def fd_prestat_get(fd : UInt32, prestat : UInt32) : Nil
       name = preopen_name(fd)
+      memory.check(prestat, 8)
       # Tag 0 is `preopentype::dir`, the only one defined.
       memory.write(prestat, 0_u32)
       memory.write(prestat + 4, name.bytesize.to_u32)

@@ -86,7 +86,8 @@ end
 - Paths are resolved one component at a time beneath the directory they are given for. `..`, absolute paths and symlinks cannot leave it, and host directories are walked with `openat` and `O_NOFOLLOW`, so a concurrent rename cannot either.
 - `preopen(path, host: ...)` grants a host directory, `preopen(path, vfs: ...)` a directory of any [`vfs`](https://github.com/virtual-io-cr/vfs) filesystem. `read_only: true` withholds every right that changes files.
 - Sockets go through the [`vsock`](https://github.com/virtual-io-cr/vsock) networks in the configuration. `allow_listen = false` lets a component connect but not listen.
-- `max_descriptors` limits what a guest holds open, and how many calls and transfers it has in progress. No guest-chosen length is allocated in one piece.
+- `max_descriptors` limits what a guest holds open, and how many calls, transfers and closing connections it has in progress. No guest-chosen length is allocated in one piece.
+- Nothing limits how much a guest stores altogether: give it a filesystem with a quota if that matters. A single file in a `vfs` can have 1 GiB.
 - `env`, `args` and `cwd` are what you set; nothing is taken from the host's process. The host's timezone and errors other than WASI's are not revealed.
 
 ## Development

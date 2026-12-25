@@ -35,6 +35,7 @@ module Awsm::WASI::Preview1
     def bytes(address : UInt32, length : UInt32) : Bytes
       check(address, length)
       raise CallError.new(Errno::Overflow) if length > Int32::MAX
+      pay(length)
       buffer = Bytes.new(length.to_i32)
       @memory.read(address, buffer)
       buffer
@@ -42,6 +43,7 @@ module Awsm::WASI::Preview1
 
     def write(address : UInt32, bytes : Bytes) : Nil
       check(address, bytes.size)
+      pay(bytes.size)
       @memory.write(address, bytes)
     end
 
@@ -88,7 +90,7 @@ module Awsm::WASI::Preview1
     # Concatenates the bytes an iovec array points at.
     def gather(address : UInt32, count : UInt32) : Bytes
       vectors = vectors(address, count)
-      buffer = Bytes.new(vectors.sum(0) { |_, length| length.to_i32 })
+      buffer = buffer(vectors)
       offset = 0
       vectors.each do |pointer, length|
         @memory.read(pointer, buffer[offset, length])
@@ -101,7 +103,7 @@ module Awsm::WASI::Preview1
     # number of bytes the block returns into the array. Returns that number.
     def scatter(address : UInt32, count : UInt32, & : Bytes -> Int32) : UInt32
       vectors = vectors(address, count)
-      buffer = Bytes.new(vectors.sum(0) { |_, length| length.to_i32 })
+      buffer = buffer(vectors)
       filled = yield buffer
       rest = buffer[0, filled]
       vectors.each do |pointer, length|
@@ -111,6 +113,17 @@ module Awsm::WASI::Preview1
         rest += part.size
       end
       filled.to_u32
+    end
+
+    private def buffer(vectors : Array({UInt32, UInt32})) : Bytes
+      size = vectors.sum(0) { |_, length| length.to_i32 }
+      pay(size)
+      Bytes.new(size)
+    end
+
+    # Counts moving *size* bytes against the instructions the guest may execute.
+    private def pay(size : Int) : Nil
+      Runtime::Meter.current?.try(&.pay(size.to_u64 // Runtime::Activation::WorkUnit::Bytes.value))
     end
   end
 end

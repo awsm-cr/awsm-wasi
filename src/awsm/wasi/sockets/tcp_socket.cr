@@ -1,6 +1,7 @@
 require "../streams/input_source"
 require "../streams/output"
 require "../shared"
+require "../allowance"
 require "./address"
 require "./tcp_acceptor"
 require "./tcp_backend"
@@ -100,13 +101,16 @@ module Awsm::WASI::Sockets
     @input : InputSource?
     @output : Streams::BufferedOutput?
 
+    # Counts closed sockets that still send. There are no bounds without it.
+    @leftovers : Allowance?
+
     # A socket on *network*, which can only connect unless *allow_listen* is set.
-    def initialize(@network : VSock::TCP::Network, @family : ::Socket::Family, @allow_listen : Bool = true)
+    def initialize(@network : VSock::TCP::Network, @family : ::Socket::Family, @allow_listen : Bool = true, *, @leftovers : Allowance? = nil)
       @options = Options.new
     end
 
     # An accepted connection.
-    protected def initialize(connection : VSock::TCP::Socket, @family, @options : Options)
+    protected def initialize(connection : VSock::TCP::Socket, @family, @options : Options, @leftovers : Allowance?)
       @allow_listen = false
       connected(connection)
     end
@@ -217,21 +221,28 @@ module Awsm::WASI::Sockets
     private LINGER = 5.seconds
 
     # :nodoc:
-    # Closes the socket once written data was sent, for at most a few seconds.
+    # Closes the socket once written data was sent, for at most a few seconds. A
+    # guest that leaves too many such sockets behind loses what they did not send.
     def dispose : Nil
       return if @state.closed?
       @state = State::Closed
       @acceptor.try(&.close)
       @input.try(&.close)
       connection, output = @connection, @output
-      if connection && output
-        output.close
-        spawn(name: "awsm-wasi-linger") do
-          output.drain(LINGER)
-          connection.close
-        end
-      end
+      linger(connection, output) if connection && output
       @backend.try(&.close) unless connection
+    end
+
+    private def linger(connection : VSock::TCP::Socket, output : Streams::BufferedOutput) : Nil
+      leftovers = @leftovers
+      return connection.close unless leftovers.nil? || leftovers.take?
+      output.close
+      spawn(name: "awsm-wasi-linger") do
+        output.drain(LINGER)
+        connection.close
+      ensure
+        leftovers.try(&.give)
+      end
     end
 
     private def connected(connection : VSock::TCP::Socket) : Nil
@@ -243,7 +254,7 @@ module Awsm::WASI::Sockets
     end
 
     private def adopt(socket : VSock::TCP::Socket) : TCPSocket
-      TCPSocket.new(socket, family, options.dup)
+      TCPSocket.new(socket, family, options.dup, @leftovers)
     end
 
     private def connection : VSock::TCP::Socket

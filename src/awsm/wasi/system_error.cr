@@ -70,28 +70,30 @@ module Awsm::WASI
       new(code_of(ex), ex.message || ex.class.name, ex)
     end
 
-    # Runs the block, converting every non-WASI I/O exception with `.wrap`.
+    # Runs the block, converting what the libraries raise with `.wrap`.
     def self.translate(&)
       yield
     rescue ex : SystemError
       raise ex
-    rescue ex : ::IO::Error | ::VFS::ReadOnlyError | ::NotImplementedError | ArgumentError
+    rescue ex : ::IO::Error | ::VFS::ReadOnlyError | ::VSock::Middleware::ConnectionDenied | ::NotImplementedError | ArgumentError | OverflowError
       raise wrap(ex)
     end
 
     private def self.code_of(ex : Exception) : ErrorCode
       case ex
-      when ::VFS::ReadOnlyError     then ErrorCode::ReadOnly
-      when ::NotImplementedError    then ErrorCode::Unsupported
-      when ArgumentError            then ErrorCode::Invalid
-      when ::IO::TimeoutError       then ErrorCode::TimedOut
-      when File::NotFoundError      then ErrorCode::NoEntry
-      when File::AccessDeniedError  then ErrorCode::Access
-      when File::AlreadyExistsError then ErrorCode::Exist
-      when ::Socket::ConnectError   then from_os_error(ex) || ErrorCode::ConnectionRefused
-      when ::Socket::BindError      then from_os_error(ex) || ErrorCode::AddressInUse
-      when ::IO::Error              then from_os_error(ex) || from_memory_network(ex) || ErrorCode::Io
-      else                               ErrorCode::Io
+      when ::VFS::ReadOnlyError                  then ErrorCode::ReadOnly
+      when ::VSock::Middleware::ConnectionDenied then ErrorCode::Access
+      when OverflowError                         then ErrorCode::Overflow
+      when ::NotImplementedError                 then ErrorCode::Unsupported
+      when ArgumentError                         then ErrorCode::Invalid
+      when ::IO::TimeoutError                    then ErrorCode::TimedOut
+      when File::NotFoundError                   then ErrorCode::NoEntry
+      when File::AccessDeniedError               then ErrorCode::Access
+      when File::AlreadyExistsError              then ErrorCode::Exist
+      when ::Socket::ConnectError                then from_os_error(ex) || ErrorCode::ConnectionRefused
+      when ::Socket::BindError                   then from_os_error(ex) || ErrorCode::AddressInUse
+      when ::IO::Error                           then from_os_error(ex) || from_memory_network(ex) || ErrorCode::Io
+      else                                            ErrorCode::Io
       end
     end
 

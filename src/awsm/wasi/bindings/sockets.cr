@@ -61,7 +61,7 @@ module Awsm::WASI::Bindings
 
     # A new socket of the family *value* on the granted network.
     def tcp_socket(host : Host, value : Value) : Sockets::TCPSocket
-      Sockets::TCPSocket.new(granted(host.config.tcp), family(value), host.config.allow_listen?)
+      Sockets::TCPSocket.new(granted(host.config.tcp), family(value), host.config.allow_listen?, leftovers: host.leftovers)
     end
 
     # :ditto:
@@ -76,9 +76,14 @@ module Awsm::WASI::Bindings
     # What a host name consists of; those that are not ASCII were encoded.
     private HOST_NAME = /\A[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?\z/i
 
+    # The longest name in UTF-8 that can fit in the 254 characters that a host name
+    # may have once encoded. Encoding longer ones would take very long.
+    private MAX_NAME_BYTES = 254 * 4
+
     # Resolves a name with the resolver of the granted network.
     def resolve(host : Host, name : String) : Array(::Socket::IPAddress)
       provider = granted(host.config.tcp).provider
+      raise SystemError.new(ErrorCode::Invalid, "not a host name") if name.bytesize > MAX_NAME_BYTES
       literal = name.lchop('[').rchop(']')
       if ::Socket::IPAddress.valid?(literal)
         return [::Socket::IPAddress.new(literal, 0)]

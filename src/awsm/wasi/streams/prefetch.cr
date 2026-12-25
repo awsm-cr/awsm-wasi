@@ -65,9 +65,9 @@ module Awsm::WASI
 
     private def fetch_one : Nil
       item = begin
-        @fetch.call
-      rescue ex : ::IO::Error
-        SystemError.wrap(ex)
+        SystemError.translate { @fetch.call }
+      rescue ex : SystemError
+        ex
       end
       late = @lock.write do
         @fetching = false

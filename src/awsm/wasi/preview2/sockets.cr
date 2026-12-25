@@ -185,7 +185,13 @@ module Awsm::WASI::Preview2
       definition.resource("resolve-address-stream", Resources::ADDRESS_STREAM)
       definition.fallible("resolve-addresses") do |call|
         host, name = call.host, call.string(1)
-        task = Task(Array(::Socket::IPAddress)).new { Bindings::SocketInterfaces.resolve(host, name) }
+        # A look-up goes on when its stream is dropped.
+        raise SystemError.new(ErrorCode::TooManyFiles, "too many names are being looked up") unless host.leftovers.take?
+        task = Task(Array(::Socket::IPAddress)).new do
+          Bindings::SocketInterfaces.resolve(host, name)
+        ensure
+          host.leftovers.give
+        end
         Resources::ADDRESS_STREAM.own(host, AddressStream.new(task))
       end
       definition.fallible("[method]resolve-address-stream.resolve-next-address") do |call|

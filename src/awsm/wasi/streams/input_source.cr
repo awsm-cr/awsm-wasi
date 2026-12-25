@@ -90,7 +90,8 @@ module Awsm::WASI
       failure = nil
       begin
         count = io.read(chunk)
-      rescue ex : ::IO::Error
+      rescue ex
+        # Streams of the host can fail in their own ways, as over TLS.
         failure = SystemError.wrap(ex)
       end
       @lock.write do

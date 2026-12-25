@@ -33,6 +33,8 @@ module Awsm::WASI::Preview1
         memory.write(address.to_u32, part)
         address += part.size
         remaining -= part.size
+        # There can be gigabytes to fill.
+        Fiber.yield if remaining > 0
       end
     end
   end
