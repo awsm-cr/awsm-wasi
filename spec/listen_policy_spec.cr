@@ -38,3 +38,32 @@ describe "a configuration that does not allow listening" do
     {sender, receiver}.each(&.close)
   end
 end
+
+describe "a configuration that does not allow looking up names" do
+  it "sends no query, but still accepts addresses" do
+    config = Awsm::WASI::Config.new
+    config.tcp = VSock::TCP.memory
+    host = Awsm::WASI::Host.new(config)
+    lookup = ->(name : String) { Awsm::WASI::Bindings::SocketInterfaces.resolve(host, name) }
+    lookup.call("localhost").should_not be_empty
+    config.allow_name_lookup = false
+    denied { lookup.call("localhost") }
+    lookup.call("192.0.2.1").map(&.address).should eq ["192.0.2.1"]
+  end
+end
+
+describe "a TCP socket on a vsock network" do
+  it "connects from the address it is bound to" do
+    network = VSock::TCP.memory
+    listener = Sockets::TCPSocket.new(network, Socket::Family::INET)
+    listener.bind(Socket::IPAddress.new("127.0.0.1", 0))
+    listener.listen
+    client = Sockets::TCPSocket.new(network, Socket::Family::INET)
+    client.bind(Socket::IPAddress.new("127.0.0.1", 0))
+    source = client.local_address
+    client.connect(listener.local_address)
+    client.local_address.should eq source
+    listener.accept.remote_address.should eq source
+    {client, listener}.each(&.close)
+  end
+end

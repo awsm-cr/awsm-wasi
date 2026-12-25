@@ -13,8 +13,10 @@ dependencies:
     github: awsm-cr/awsm-component-runtime
   vfs:
     github: virtual-io-cr/vfs
+    version: ~> 1.1
   vsock:
     github: virtual-io-cr/vsock
+    version: ~> 1.1
 
 development_dependencies:
   awsm-wasm:

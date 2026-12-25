@@ -48,6 +48,11 @@ module Awsm::WASI
     # needs a network only.
     property? allow_listen : Bool = true
 
+    # Whether components may look up names with the resolver of `#tcp`. A query can
+    # carry data to whoever answers it, even if the rules of a filtering network
+    # then refuse every address in the answer.
+    property? allow_name_lookup : Bool = true
+
     # Wall clock shown to the guest.
     property wall_clock : -> Time = -> { Time.utc }
 

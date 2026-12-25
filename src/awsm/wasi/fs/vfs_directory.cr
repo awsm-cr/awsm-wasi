@@ -54,7 +54,7 @@ module Awsm::WASI::FS
         case type = type?(path)
         when Nil
           raise SystemError.new(ErrorCode::NoEntry) unless options.create
-          @volume.provider.open(path, "w").close
+          create_file(path, options.exclusive)
         when .symbolic_link?
           raise SystemError.new(options.exclusive ? ErrorCode::Exist : ErrorCode::Loop)
         else
@@ -187,6 +187,14 @@ module Awsm::WASI::FS
 
     protected def join(name : String) : String
       @path == "/" ? "/#{name}" : "#{@path}/#{name}"
+    end
+
+    # Never empties a file that others, who also use the filesystem, make meanwhile.
+    private def create_file(path : String, exclusive : Bool) : Nil
+      mode = @volume.provider.supports_exclusive_create? ? "x" : "w"
+      @volume.provider.open(path, mode).close
+    rescue ex : ::File::AlreadyExistsError
+      raise ex if exclusive
     end
 
     private def type?(path : String) : FileType?

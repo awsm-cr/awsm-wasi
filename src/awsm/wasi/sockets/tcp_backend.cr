@@ -79,10 +79,15 @@ module Awsm::WASI::Sockets
       @server || raise SystemError.new(ErrorCode::Invalid, "not bound")
     end
 
-    # vsock cannot connect from a chosen address.
+    # Whether a bound socket listens or connects is only known now, but not when it
+    # is bound. Raises `NotImplementedError` if a provider cannot bind clients.
     def connect(address : ::Socket::IPAddress) : VSock::TCP::Socket
-      raise SystemError.new(ErrorCode::Unsupported, "vsock cannot connect a bound socket") if @server
       client = @client = @network.socket.new(@family)
+      if server = @server
+        source = server.local_address
+        server.close
+        client.bind(source)
+      end
       client.connect(address)
       client
     end

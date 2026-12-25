@@ -19,6 +19,14 @@ private def text(file : FS::File) : String
   String.new(buffer[0, file.pread(buffer, 0_u64)])
 end
 
+# Another program that creates each file just before awsm does.
+private class ContestedProvider < VFS::MemoryProvider
+  def open(path : Path | String, mode : String) : IO
+    super(path, "w").tap(&.print("theirs")).close if mode.in?("x", "w")
+    super
+  end
+end
+
 describe "a vfs volume that several guests share" do
   it "lets the users of a file wait while another guest renames it" do
     provider = InterruptedProvider.new
@@ -43,19 +51,36 @@ describe "a vfs volume that several guests share" do
     result.receive.should eq "text"
   end
 
-  it "keeps the other files open when one cannot be stored during a rename" do
-    provider = VFS::MemoryProvider.new(max_total_bytes: 100_i64)
+  it "keeps the files open when a rename of their directory fails" do
+    provider = InterruptedProvider.new
     root = FS::VFSDirectory.open(VFS::FileSystem.new(provider)).as(FS::Directory)
     root.mkdir("from")
     from = root.open_directory("from")
-    small = from.open_file("small", CREATE)
-    small.pwrite("text".to_slice, 0_u64)
-    large = from.open_file("large", CREATE)
-    large.pwrite(Bytes.new(200), 0_u64)
+    files = {"first", "second"}.map { |name| from.open_file(name, CREATE) }
+    files.each(&.pwrite("text".to_slice, 0_u64))
 
+    provider.during_rename = -> { raise IO::Error.new("broken") }
     expect_raises(Awsm::WASI::SystemError) { root.rename("from", root, "to") }
-    text(small).should eq "text"
-    large.pwrite("again".to_slice, 0_u64)
-    text(large).should eq "again"
+    files.each do |file|
+      text(file).should eq "text"
+      file.pwrite("again".to_slice, 0_u64)
+      text(file).should eq "again"
+    end
+  end
+
+  it "reports a full filesystem to whoever writes" do
+    provider = VFS::MemoryProvider.new(max_total_bytes: 100_i64)
+    root = FS::VFSDirectory.open(VFS::FileSystem.new(provider)).as(FS::Directory)
+    file = root.open_file("a", CREATE)
+    file.pwrite("text".to_slice, 0_u64)
+    expect_raises(Awsm::WASI::SystemError) { file.pwrite(Bytes.new(200), 0_u64) }
+    text(file).should eq "text"
+  end
+
+  it "does not empty a file that someone else creates at the same time" do
+    root = FS::VFSDirectory.open(VFS::FileSystem.new(ContestedProvider.new)).as(FS::Directory)
+    text(root.open_file("a", CREATE)).should eq "theirs"
+    exclusive = FS::OpenOptions.new(read: true, write: true, create: true, exclusive: true)
+    expect_raises(Awsm::WASI::SystemError) { root.open_file("b", exclusive) }.code.should eq Awsm::WASI::ErrorCode::Exist
   end
 end

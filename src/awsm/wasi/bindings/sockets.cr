@@ -88,6 +88,7 @@ module Awsm::WASI::Bindings
       if ::Socket::IPAddress.valid?(literal)
         return [::Socket::IPAddress.new(literal, 0)]
       end
+      raise SystemError.new(ErrorCode::Access, "looking up names is not allowed") unless host.config.allow_name_lookup?
       name = URI::Punycode.to_ascii(name)
       raise SystemError.new(ErrorCode::Invalid, "not a host name") unless name.bytesize <= 254 && name.matches?(HOST_NAME)
       addresses = SystemError.translate { provider.resolve(name) }
