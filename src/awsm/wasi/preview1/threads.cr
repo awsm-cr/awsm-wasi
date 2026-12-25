@@ -52,13 +52,15 @@ module Awsm::WASI::Preview1
     # not defined yet. The linker must not change afterwards.
     #
     # The instructions that *limits* allow a call are for all threads that it
-    # starts, too. All memories and tables count together.
+    # starts, too. All memories and tables count together, and for *memory_budget*,
+    # which other programs can share.
     #
     # Raises `Error::ImportError` if *mod* imports something from *linker* that
     # threads cannot share, or if it starts threads but has no `ENTRY`.
     def initialize(@context : Context, @mod : Runtime::CompiledModule, @linker : Runtime::Linker,
-                   @limits : Runtime::ExecutionLimits = Runtime::ExecutionLimits.default)
-      @store = Runtime::Store.new
+                   @limits : Runtime::ExecutionLimits = Runtime::ExecutionLimits.default,
+                   memory_budget : Runtime::MemoryBudget? = nil)
+      @store = Runtime::Store.new(memory_budget)
       @running = {} of Int32 => Runtime::Store
       @lock = Sync::RWLock.new
       @last_number = 0

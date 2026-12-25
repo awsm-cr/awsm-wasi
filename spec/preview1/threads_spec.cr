@@ -23,14 +23,15 @@ private class Program
   getter config = Awsm::WASI::Config.new
 
   def initialize(body : String, limits = Awsm::Runtime::ExecutionLimits.default, max_threads = 4, parallel = true,
-                 @linker = Awsm::Runtime::Linker.new, imports = IMPORTS, & : Awsm::WASI::Config ->)
+                 @linker = Awsm::Runtime::Linker.new, imports = IMPORTS,
+                 memory_budget : Awsm::Runtime::MemoryBudget? = nil, & : Awsm::WASI::Config ->)
     @config.max_threads = max_threads
     @config.thread_context = Fiber::ExecutionContext::Parallel.new("guest", 4) if parallel
     yield @config
     context = Awsm::WASI::Preview1::Context.new(@config)
     Awsm::WASI::Preview1.link(@linker, context)
     mod = Awsm::Runtime::CompiledModule.new(Awsm::Text::Parser.parse("(module #{imports} #{body})"))
-    @threads = Awsm::WASI::Preview1::Threads.new(context, mod, @linker, limits)
+    @threads = Awsm::WASI::Preview1::Threads.new(context, mod, @linker, limits, memory_budget)
   end
 
   def self.new(body : String, **options)
@@ -307,6 +308,16 @@ describe Awsm::WASI::Preview1::Threads do
       linker: linker, imports: %[(import "host" "it" (global i32)) #{IMPORTS}])
     program.run
     memory.read(Int32, 0).should eq 5
+  end
+
+  it "counts the memories of all threads for a memory budget" do
+    budget = Awsm::Runtime::MemoryBudget.new(2_u64 << 16)
+    program = Program.new(%[(func (export "wasi_thread_start") (param i32 i32)) (func (export "run") (result i32) (memory.grow (i32.const 1)) (memory.grow (i32.const 1)) i32.add)],
+      memory_budget: budget)
+    budget.used.should eq 1_u64 << 16
+    # One page more is allowed, a third is not.
+    program.run.should eq [Awsm::Value.i32(0)]
+    budget.used.should eq 2_u64 << 16
   end
 
   it "tells whether a module has threads" do
