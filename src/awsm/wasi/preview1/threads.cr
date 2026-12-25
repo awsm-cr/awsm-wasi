@@ -201,16 +201,27 @@ module Awsm::WASI::Preview1
         @last_number
       end
       return -Errno::Again.value.to_i32 unless number
-      start("awsm-wasi-thread", Runtime::Meter.current?) do
-        instance = Runtime::ModuleInstance.new(store, @mod, @linker, @limits)
-        instance.call(ENTRY, [Value.i32(number), Value.i32(argument)])
-      rescue ex
-        stop(ex)
-      ensure
-        @lock.write { @running.delete(number) }
-        @finished.notify
+      begin
+        start("awsm-wasi-thread", Runtime::Meter.current?) do
+          instance = Runtime::ModuleInstance.new(store, @mod, @linker, @limits)
+          instance.call(ENTRY, [Value.i32(number), Value.i32(argument)])
+        rescue ex
+          stop(ex)
+        ensure
+          forget(number)
+        end
+      rescue
+        # The host has no memory for another stack, for example.
+        forget(number)
+        return -Errno::Again.value.to_i32
       end
       number
+    end
+
+    # Removes a thread that has ended, or never began.
+    private def forget(number : Int32) : Nil
+      @lock.write { @running.delete(number) }
+      @finished.notify
     end
 
     # Instructions that making another instance costs.

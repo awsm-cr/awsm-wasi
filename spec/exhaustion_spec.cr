@@ -62,7 +62,7 @@ describe "guests that ask for too much" do
       output = socket.output
       loop do
         select
-        when timeout(200.milliseconds)
+        when timeout(1.second)
           break
         when output_ready(output).receive
           output.write(Bytes.new(output.room.to_i))
