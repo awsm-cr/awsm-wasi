@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "awsm-wat"
 
 # A module that writes "hi" to standard output and exits with code 3.
 private PROGRAM = (
@@ -7,6 +8,22 @@ private PROGRAM = (
   "01020503010001071302066d656d6f72790200065f737461727400020a13011100410141004101411010001a410310010b0b" \
   "11010041000b0b080000000300000068690a"
 ).hexbytes
+
+# Exits with what a second thread left in memory.
+private THREADS = <<-WAT
+  (module
+    (import "env" "memory" (memory 1 1 shared))
+    (import "wasi" "thread-spawn" (func $spawn (param i32) (result i32)))
+    (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32)))
+    (export "memory" (memory 0))
+    (func (export "wasi_thread_start") (param i32) (param $argument i32)
+      (i32.atomic.store (i32.const 0) (local.get $argument))
+      (drop (memory.atomic.notify (i32.const 0) (i32.const 1))))
+    (func (export "_start")
+      (drop (call $spawn (i32.const 9)))
+      (drop (memory.atomic.wait32 (i32.const 0) (i32.const 0) (i64.const -1)))
+      (call $exit (i32.atomic.load (i32.const 0)))))
+  WAT
 
 # A component whose `run` returns successfully.
 private COMPONENT = <<-WAT
@@ -39,7 +56,8 @@ describe "README.md" do
       File.write(File.join(directory, "program.wasm"), PROGRAM)
       component = Awsm::Component::Text::Parser.parse(COMPONENT)
       File.write(File.join(directory, "component.wasm"), Awsm::Component::Binary::Encoder.encode(component))
-      run_snippets(directory).should eq [{"hi\nexit code: 3\n", ""}, {"succeeded\n", ""}]
+      File.write(File.join(directory, "threads.wasm"), Awsm::Binary::Encoder.encode(Awsm::Text::Parser.parse(THREADS)))
+      run_snippets(directory).should eq [{"hi\nexit code: 3\n", ""}, {"succeeded\n", ""}, {"exit code: 9\n", ""}]
     ensure
       FileUtils.rm_rf(directory)
     end

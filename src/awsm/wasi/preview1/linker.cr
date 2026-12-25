@@ -45,7 +45,7 @@ module Awsm::WASI::Preview1
               {% if exits %}
                 {{invocation}}
               {% else %}
-                [Runtime::Value.i32(Preview1.errno { {{invocation}} }.value.to_i32)]
+                [Runtime::Value.i32(Preview1.errno(context) { {{invocation}} }.value.to_i32)]
               {% end %}
             end
           end
@@ -55,13 +55,21 @@ module Awsm::WASI::Preview1
   end
 
   # :nodoc:
-  # Runs one call and reports its outcome as an errno.
-  def self.errno(&) : Errno
-    SystemError.translate { yield }
-    Errno::Success
-  rescue ex : CallError
-    ex.errno
-  rescue ex : SystemError
-    Errno.from(ex.code)
+  # Runs one call and reports its outcome as an errno. Ends the guest if its
+  # *context* was stopped.
+  def self.errno(context : Context, &) : Errno
+    outcome = begin
+      SystemError.translate { yield }
+      Errno::Success
+    rescue ex : CallError
+      ex.errno
+    rescue ex : SystemError
+      Errno.from(ex.code)
+    rescue ex : Component::LockedDown
+      Errno::Canceled
+    end
+    # Whatever happened, the guest is not to act on it.
+    raise Runtime::Interrupted.new if context.ended.ready?
+    outcome
   end
 end

@@ -80,6 +80,40 @@ end
 
 `Awsm::Engine` in [`awsm`](https://github.com/awsm-cr/awsm) wraps these steps and validates modules first. From another fiber, `Host#stop` followed by `Store#close` ends a component that waits for something.
 
+### Threads
+
+Preview 1 programs compiled for `wasm32-wasip1-threads` start threads with [wasi-threads](https://github.com/WebAssembly/wasi-threads). They can only do so if you allow it:
+
+```crystal
+require "awsm-wasi"
+require "awsm-wasm"
+
+config = Awsm::WASI::Config.new
+config.stdout = STDOUT
+config.max_threads = 8 # besides the first
+config.thread_context = Fiber::ExecutionContext::Parallel.new("guest", 4)
+
+context = Awsm::WASI::Preview1::Context.new(config)
+linker = Awsm::Runtime::Linker.new
+Awsm::WASI::Preview1.link(linker, context)
+
+mod = Awsm::Runtime::CompiledModule.new(Awsm::Binary::Parser.parse(File.read("threads.wasm").to_slice))
+threads = Awsm::WASI::Preview1::Threads.new(context, mod, linker)
+begin
+  threads.run { threads.instantiate.call("_start") }
+rescue exit : Awsm::WASI::Exit
+  puts "exit code: #{exit.code}"
+ensure
+  threads.close
+end
+```
+
+- Every thread has an instance and a store of its own. They share the imported memory, which `Threads` makes, and all descriptors.
+- Without `thread_context`, threads are fibers that take turns with those of the host.
+- A trap or `proc_exit` in any thread, and the return of the first, ends all. So does `Store#interrupt` on the store of the first. Threads that wait for memory, a clock, input or a connection stop at once. One that writes to a stream of the host stops when that returns.
+- `max_instructions` is for all threads that a call starts, and `max_total_memory` for all their memories and tables. Each thread may go over the former by 200,000 instructions before it notices. `max_stack_size` and `max_object_memory` are for each thread.
+- Your own host functions, clocks and sources of random numbers are called from several threads at once.
+
 ## Sandbox
 
 - A new `Config` grants nothing: no arguments, environment, directories or networks, an empty stdin and discarded output.

@@ -18,7 +18,7 @@ module Awsm::WASI::Preview1
       memory.check(subscriptions, count.to_u64 * size)
       memory.check(events, count.to_u64 * EVENT_SIZE)
       entries = Array(Subscription).new(count.to_i32) { |index| subscription(subscriptions + index * size) }
-      ready = Pollable.wait(entries.map(&.pollable))
+      ready = Pollable.wait(entries.map(&.pollable), context.ended)
       ready.each_with_index do |index, position|
         memory.write(events + position * EVENT_SIZE, encode_event(entries[index]))
       end

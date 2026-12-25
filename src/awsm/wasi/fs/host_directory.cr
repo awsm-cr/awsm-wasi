@@ -162,12 +162,13 @@ module Awsm::WASI::FS
       cross_device! unless target.is_a?(HostDirectory)
       check_name(name)
       check_name(new_name)
-      @handle.use do |from|
-        if target.handle.same?(@handle)
-          HostHandle.check(yield from, from)
-        else
-          target.handle.use { |to| HostHandle.check(yield from, to) }
-        end
+      return @handle.use { |fd| HostHandle.check(yield fd, fd) } if target.handle.same?(@handle)
+      # Everyone has to lock handles in the same order. Otherwise two renames, each
+      # with one of them, would wait forever as soon as others close both.
+      if @handle.object_id < target.handle.object_id
+        @handle.use { |from| target.handle.use { |to| HostHandle.check(yield from, to) } }
+      else
+        target.handle.use { |to| @handle.use { |from| HostHandle.check(yield from, to) } }
       end
     end
 

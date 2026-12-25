@@ -36,6 +36,7 @@ module Awsm::WASI::Preview1
     def initialize(@socket : VSock::TCP::Socket, rights : Rights, flags : DescriptorFlags)
       @source = InputSource.new(@socket)
       @write_closed = false
+      @write_lock = Sync::RWLock.new
       super(rights & Rights::CONNECTION, Rights::None, flags)
     end
 
@@ -64,8 +65,10 @@ module Awsm::WASI::Preview1
 
     def write(bytes : Bytes) : Int32
       raise CallError.new(Errno::Pipe) if @write_closed
-      @socket.write(bytes)
-      @socket.flush
+      @write_lock.write do
+        @socket.write(bytes)
+        @socket.flush
+      end
       bytes.size
     end
 

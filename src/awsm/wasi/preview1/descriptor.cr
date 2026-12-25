@@ -42,15 +42,26 @@ module Awsm::WASI::Preview1
   # An entry of the guest's descriptor table. Operations a kind of descriptor
   # does not support fail with the errno POSIX prescribes.
   abstract class Descriptor
-    property rights : Rights
-    property inheriting : Rights
+    getter rights : Rights
+    getter inheriting : Rights
     property flags : DescriptorFlags
+    @rights_lock = Sync::RWLock.new
 
     def initialize(@rights, @inheriting = Rights::None, @flags = DescriptorFlags::None)
     end
 
     abstract def type : FileType
     abstract def close : Nil
+
+    # Gives up all rights but these, which must be among those it has. Another
+    # thread may be doing the same.
+    def restrict(rights : Rights, inheriting : Rights) : Nil
+      @rights_lock.write do
+        raise CallError.new(Errno::NotCapable) unless @rights.covers?(rights) && @inheriting.covers?(inheriting)
+        @rights = rights
+        @inheriting = inheriting
+      end
+    end
 
     def stat : FS::Metadata
       FS::Metadata.new(FS::FileType::Unknown, 0_u64, 0_u64)
@@ -236,7 +247,9 @@ module Awsm::WASI::Preview1
   # :nodoc:
   # Standard output or error; nil discards.
   class OutputDescriptor < Descriptor
-    def initialize(@io : ::IO?)
+    # Streams cannot be written to by several threads at once. Descriptors for the
+    # same stream need the same *lock*.
+    def initialize(@io : ::IO?, @lock : Sync::RWLock)
       super(Rights::OUTPUT_STREAM)
     end
 
@@ -245,9 +258,11 @@ module Awsm::WASI::Preview1
     end
 
     def write(bytes : Bytes) : Int32
-      @io.try do |io|
-        io.write(bytes)
-        io.flush
+      if io = @io
+        @lock.write do
+          io.write(bytes)
+          io.flush
+        end
       end
       bytes.size
     end

@@ -67,6 +67,18 @@ module Awsm::WASI
     # Upper bound on simultaneously open descriptors or resources per guest.
     property max_descriptors : Int32 = 1024
 
+    # How many threads a preview1 program may have besides its first. It can only
+    # start threads if this is not 0, see `Preview1::Threads`.
+    property max_threads : Int32 = 0
+
+    # Where programs that may start threads run. With a
+    # `Fiber::ExecutionContext::Parallel`, their threads run on several of the
+    # operating system's. nil, the default, is where the program is called from.
+    #
+    # The host's own functions, clocks, sources of random numbers and streams that
+    # the guest uses are then called from several threads at once.
+    property thread_context : Fiber::ExecutionContext?
+
     # Grants a host directory. *host* must exist.
     def preopen(path : String, *, host : String, read_only : Bool = false) : self
       preopen(path, FS::HostDirectory.open(host), read_only: read_only)

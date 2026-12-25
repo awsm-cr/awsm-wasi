@@ -52,12 +52,7 @@ module Awsm::WASI::Preview1
 
     # Rights can only ever be dropped.
     def fd_fdstat_set_rights(fd : UInt32, base : UInt64, inheriting : UInt64) : Nil
-      descriptor = context.descriptor(fd)
-      if (base & ~descriptor.rights.value) != 0 || (inheriting & ~descriptor.inheriting.value) != 0
-        raise CallError.new(Errno::NotCapable)
-      end
-      descriptor.rights = Rights.new(base)
-      descriptor.inheriting = Rights.new(inheriting)
+      context.descriptor(fd).restrict(Rights.new(base), Rights.new(inheriting))
     end
 
     def fd_filestat_get(fd : UInt32, stat : UInt32) : Nil
