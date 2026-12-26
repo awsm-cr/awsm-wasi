@@ -22,6 +22,7 @@ WASI for modules in [`awsm-runtime`](https://github.com/awsm-cr/awsm-runtime) an
 dependencies:
   awsm-wasi:
     github: awsm-cr/awsm-wasi
+    version: ~> 0.1.0
 ```
 
 ## Usage
