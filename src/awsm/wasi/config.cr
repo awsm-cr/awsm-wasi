@@ -1,5 +1,6 @@
 require "random/secure"
 require "./fs/host_directory"
+require "./fs/listings"
 require "./fs/vfs_directory"
 
 module Awsm::WASI
@@ -75,6 +76,10 @@ module Awsm::WASI
 
     # Upper bound on simultaneously open descriptors or resources per guest.
     property max_descriptors : Int32 = 1024
+
+    # Bytes that the directory listings which a guest is reading may take together.
+    # One is allowed whatever its size.
+    property max_listing_memory : UInt64 = 64_u64 << 20
 
     # How many threads a preview1 program may have besides its first. It can only
     # start threads if this is not 0, see `Preview1::Threads`.

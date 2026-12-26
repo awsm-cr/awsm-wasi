@@ -116,7 +116,7 @@ module Awsm::WASI::Preview1
     def fd_readdir(fd : UInt32, buffer : UInt32, length : UInt32, cookie : UInt64, used : UInt32) : Nil
       directory = directory(fd, Rights::FdReaddir)
       memory.check(buffer, length)
-      listing = directory.listing(cookie)
+      listing = directory.listing(cookie, context.listings)
       room = length.to_u64
       address = buffer
       index = Math.min(cookie, listing.size.to_u64).to_i32

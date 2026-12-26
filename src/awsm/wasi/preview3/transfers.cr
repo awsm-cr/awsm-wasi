@@ -35,14 +35,17 @@ module Awsm::WASI
       end
     end
 
-    # Elements handed over at once by `#items`.
+    # Elements handed over at once by `#listing`.
     private BATCH = 64
 
-    # Hands an array to the guest, as a tuple of a `stream<element>` and the
-    # future. A failure of the block fails the transfer.
-    def items(call : Bindings::Call, element : Component::Types::ValueType, &open : -> Array(Value)) : Value
-      with_outcome(call, element, open) do |items, writer|
-        items.each_slice(BATCH) { |batch| break unless writer.write(batch) }
+    # Hands the entries of a directory to the guest, as a tuple of a
+    # `stream<element>` and the future. The block makes an *element* of an entry. A
+    # failure of *open* fails the transfer.
+    def listing(call : Bindings::Call, element : Component::Types::ValueType, open : -> FS::Listing, &encode : FS::Entry -> Value) : Value
+      with_outcome(call, element, open) do |listing, writer|
+        until (batch = listing.take(BATCH)).empty?
+          break unless writer.write(batch.map(&encode))
+        end
       end
     end
 

@@ -16,6 +16,7 @@ module Awsm::WASI::Preview1
       @config.validate
       @lock = Sync::RWLock.new
       @started = Time.instant
+      @listings = FS::Listings.new(@config.max_listing_memory)
       insert(InputDescriptor.new(InputSource.new(@config.stdin)))
       output_lock = Sync::RWLock.new
       insert(OutputDescriptor.new(@config.stdout, output_lock))
@@ -27,6 +28,9 @@ module Awsm::WASI::Preview1
       end
       @config.listeners.each { |server| insert(ListenerDescriptor.new(server)) }
     end
+
+    # :nodoc:
+    getter listings : FS::Listings
 
     # :nodoc:
     # Ready once the program has to end. No call returns to it any more.

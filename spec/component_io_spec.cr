@@ -289,3 +289,65 @@ describe "wasi:random" do
     end
   end
 end
+
+describe "timezones of components" do
+  it "are not revealed" do
+    ComponentGuest.run(2) do |guest|
+      now = guest.call("wall-clock#now").not_nil!
+      guest.call("timezone#display", now).should eq V.record({"utc-offset" => 0, "name" => "UTC", "in-daylight-saving-time" => false})
+      guest.call("timezone#utc-offset", now).should eq 0
+    end
+    ComponentGuest.run(3) do |guest|
+      guest.call("timezone#iana-id").should eq V.none
+      guest.call("timezone#utc-offset", guest.call("system-clock#now").not_nil!).should eq V.none
+      guest.call("timezone#to-debug-string").should eq "unknown"
+    end
+  end
+end
+
+describe "WASI 0.2 files" do
+  it "are listed one by one, and have hashes that tell when they change" do
+    provider = VFS.memory
+    config = Awsm::WASI::Config.new
+    config.preopen("/", vfs: provider)
+    ComponentGuest.run(2, config) do |guest|
+      root = guest.directories.first
+      file = guest.open(root, "a", "create", access: {"read", "write"}).not_nil!
+      guest.file("create-directory-at", root, "d").should be_nil
+      entries = resource(guest.file("read-directory", root))
+      names = Array.new(3) { guest.try("filesystem#[method]directory-entry-stream.read-directory-entry", entries.borrow) }
+      names.should eq [V.some(V.record({"type" => V.enum("regular-file"), "name" => "a"})), V.some(V.record({"type" => V.enum("directory"), "name" => "d"})), V.none]
+
+      hash = guest.file("metadata-hash", file)
+      follow = V.flags(["symlink-follow"])
+      guest.file("metadata-hash-at", root, follow, "a").should eq hash
+      guest.file("metadata-hash-at", root, follow, "d").should_not eq hash
+      guest.file("metadata-hash-at", root, follow, "b").should eq ComponentGuest.failure("no-entry")
+      output = resource(guest.file("write-via-stream", file, 0_u64))
+      guest.try("streams#[method]output-stream.blocking-write-and-flush", output.borrow, "text".to_slice).should be_nil
+      guest.file("metadata-hash", file).should_not eq hash
+    end
+  end
+end
+
+private class DeniedInput < IO
+  def read(slice : Bytes) : Int32
+    raise Awsm::WASI::SystemError.new(Awsm::WASI::ErrorCode::Access)
+  end
+
+  def write(slice : Bytes) : Nil
+  end
+end
+
+describe "WASI 0.2 errors" do
+  it "of streams can be from the network" do
+    config = Awsm::WASI::Config.new
+    config.stdin = DeniedInput.new
+    ComponentGuest.run(2, config) do |guest|
+      input = resource(guest.call("stdin#get-stdin"))
+      result = guest.call("streams#[method]input-stream.blocking-read", input.borrow, 1_u64).as(Component::Values::Result)
+      error = resource(result.payload.as(Component::Values::Variant).payload)
+      guest.call("network#network-error-code", error.borrow).should eq V.some(V.enum("access-denied"))
+    end
+  end
+end

@@ -121,8 +121,7 @@ module Awsm::WASI::FS
     def unlink(name : String) : Nil
       at(name) do |path|
         raise SystemError.new(ErrorCode::IsDirectory) if @volume.metadata(path).type.directory?
-        @volume.provider.delete_file(path)
-        @volume.forget(path)
+        @volume.remove(path) { @volume.provider.delete_file(path) }
       end
     end
 

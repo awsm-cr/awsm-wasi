@@ -40,6 +40,9 @@ module Awsm::WASI
     # For work that may outlast the resource it was started with.
     getter leftovers : Allowance
 
+    # :nodoc:
+    getter listings : FS::Listings
+
     @store : Component::Store?
 
     def initialize(@config : Config = Config.new)
@@ -53,6 +56,8 @@ module Awsm::WASI
       @transfers = Atomic(Int32).new(0)
       @idle = Signal.new
       @leftovers = Allowance.new(@config.max_descriptors)
+      @listings = FS::Listings.new(@config.max_listing_memory)
+      @closed = false
     end
 
     # :nodoc:
@@ -74,7 +79,10 @@ module Awsm::WASI
     def close : Nil
       stop
       @lock.read { @store }.try(&.close)
-      handles = @lock.write { @handles.to_a.tap { @handles.clear } }
+      handles = @lock.write do
+        @closed = true
+        @handles.to_a.tap { @handles.clear }
+      end
       handles.each(&.close)
       @stdin.close
       settle(LINGER)
@@ -136,16 +144,19 @@ module Awsm::WASI
     end
 
     # :nodoc:
-    # Counts an object given to the guest, and closes it with the host.
+    # Counts an object given to the guest, and closes it with the host. That may have
+    # happened already, if it took long to get the object.
     def track(object : T) : HandleTo(T) forall T
       handle = HandleTo(T).new(self, object)
-      full = @lock.write do
-        next true if @handles.size >= @config.max_descriptors
+      closed = @lock.write do
+        next true if @closed
+        next false if @handles.size >= @config.max_descriptors
         @handles << handle
-        false
+        nil
       end
-      return handle unless full
+      return handle if closed.nil?
       handle.close
+      raise Component::LockedDown.new if closed
       raise SystemError.new(ErrorCode::TooManyFiles, "the guest holds too many resources")
     end
 

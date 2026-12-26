@@ -19,7 +19,7 @@ module Awsm::WASI::Preview2
     TERMINAL_INPUT   = ResourceKind(Bindings::CLIInterfaces::Terminal).new("terminal-input")
     TERMINAL_OUTPUT  = ResourceKind(Bindings::CLIInterfaces::Terminal).new("terminal-output")
     DESCRIPTOR       = ResourceKind(FS::Descriptor).new("descriptor")
-    DIRECTORY_STREAM = ResourceKind(Iterator(FS::Entry)).new("directory-entry-stream")
+    DIRECTORY_STREAM = ResourceKind(FS::Listing).new("directory-entry-stream")
     NETWORK          = ResourceKind(Network).new("network")
     TCP_SOCKET       = ResourceKind(TCPSocket).new("tcp-socket")
     UDP_SOCKET       = ResourceKind(UDPSocket).new("udp-socket")

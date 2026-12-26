@@ -61,7 +61,7 @@ module Awsm::WASI::Preview3
       end
       definition.func("[method]descriptor.read-directory") do |call|
         descriptor = Resources::DESCRIPTOR.get(call[0])
-        TRANSFERS.items(call, ENTRY) { descriptor.entries.map { |entry| CODEC.entry(entry).as(Value) } }
+        TRANSFERS.listing(call, ENTRY, -> { call.host.listings.open(descriptor.entries) }) { |entry| CODEC.entry(entry).as(Value) }
       end
     end
 

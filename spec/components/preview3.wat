@@ -21,6 +21,17 @@
   (import "wasi:clocks/monotonic-clock@0.3.0" (instance $clock
     (export "now" (func (result u64)))
     (export "wait-for" (func async (param "how-long" u64)))))
+  (import "wasi:clocks/system-clock@0.3.0" (instance $system-clock
+    (type $instant' (record (field "seconds" s64) (field "nanoseconds" u32)))
+    (export "instant" (type $instant (eq $instant')))
+    (export "now" (func (result $instant)))))
+  (alias export $system-clock "instant" (type $instant))
+  (import "wasi:clocks/timezone@0.3.0" (instance $timezone
+    (alias outer 1 $instant (type $outer-instant))
+    (export "instant" (type $instant (eq $outer-instant)))
+    (export "iana-id" (func (result (option string))))
+    (export "utc-offset" (func (param "when" $instant) (result (option s64))))
+    (export "to-debug-string" (func (result string)))))
   (import "wasi:filesystem/types@0.3.0" (instance $filesystem
     (type $error' (variant (case "access") (case "exist") (case "invalid") (case "is-directory") (case "loop") (case "no-entry") (case "not-directory") (case "not-permitted") (case "read-only") (case "other" (option string))))
     (export "error-code" (type $error (eq $error')))
@@ -69,6 +80,8 @@
   (export "stdin" (instance $stdin))
   (export "stdout" (instance $stdout))
   (export "clock" (instance $clock))
+  (export "system-clock" (instance $system-clock))
+  (export "timezone" (instance $timezone))
   (export "filesystem" (instance $filesystem))
   (export "preopens" (instance $preopens))
   (export "sockets" (instance $sockets))

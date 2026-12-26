@@ -70,11 +70,11 @@ module Awsm::WASI::Preview2
     private def listing(definition) : Nil
       definition.resource("directory-entry-stream", Resources::DIRECTORY_STREAM)
       definition.fallible("[method]descriptor.read-directory") do |call|
-        Resources::DIRECTORY_STREAM.own(call.host, Resources::DESCRIPTOR.get(call[0]).entries.each.as(Iterator(FS::Entry)))
+        Resources::DIRECTORY_STREAM.own(call.host, call.host.listings.open(Resources::DESCRIPTOR.get(call[0]).entries))
       end
       definition.fallible("[method]directory-entry-stream.read-directory-entry") do |call|
-        entry = Resources::DIRECTORY_STREAM.get(call[0]).next
-        entry.is_a?(FS::Entry) ? V.some(CODEC.entry(entry)) : V.none
+        entry = Resources::DIRECTORY_STREAM.get(call[0]).take(1).first?
+        entry ? V.some(CODEC.entry(entry)) : V.none
       end
     end
   end

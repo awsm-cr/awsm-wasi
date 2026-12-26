@@ -50,6 +50,32 @@ describe "guests that ask for too much" do
     failure.code.should eq WASI::ErrorCode::Access
   end
 
+  it "bounds the memory of directory listings" do
+    filesystem = VFS.memory
+    100.times { |index| filesystem.file.write("/#{index}", "") }
+    config = WASI::Config.new
+    config.max_listing_memory = 10_000_u64
+    config.preopen("/", vfs: filesystem)
+
+    guest = Preview1Guest.new(config)
+    rights = Preview1Guest::Rights::DIRECTORY
+    first, second = guest.open(".", rights: rights).as(UInt32), guest.open(".", rights: rights).as(UInt32)
+    read = ->(fd : UInt32, cookie : Int32) { guest.call("fd_readdir", fd, 0x1000, 1000, cookie, 0) }
+    2.times { read.call(first, 0).success?.should be_true }
+    read.call(second, 0).should eq Preview1Guest::Errno::NoMemory
+    read.call(first, 5).success?.should be_true
+    guest.call("fd_close", first)
+    read.call(second, 0).success?.should be_true
+
+    ComponentGuest.run(2, config) do |component|
+      root = component.directories[0]
+      stream = component.file("read-directory", root)
+      component.file("read-directory", root).should eq ComponentGuest.failure("insufficient-memory")
+      component.store.drop(stream.as(Awsm::Component::Resource))
+      component.file("read-directory", root).should be_a(Awsm::Component::Resource)
+    end
+  end
+
   it "bounds how many closed connections still send" do
     server = TCPServer.new("127.0.0.1", 0)
     # Nobody reads, so that no connection ever gets rid of its data.

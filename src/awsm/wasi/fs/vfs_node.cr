@@ -12,6 +12,8 @@ module Awsm::WASI::FS
     @users = 0
     @dirty = false
     @last_metadata : Metadata
+    # Bytes of the volume's `VFSVolume#keep` that the content takes.
+    @kept = 0_u64
 
     def initialize(@volume : VFSVolume, path : String)
       @path = path
@@ -44,24 +46,45 @@ module Awsm::WASI::FS
       @lock.write do
         @io.try(&.close)
         @io = nil
+        keep(0_u64)
       end
       true
     end
 
-    # Detaches the content from its path, which the caller has already removed.
-    # Buffering vfs handles would re-create the path when flushed or closed, so
-    # their content moves into private memory; a real file handle is kept.
-    def unlink : Nil
+    # Detaches the content from its path, which the block removes.
+    #
+    # Handles of real files and of files in memory stay with their file. Those that
+    # buffer would re-create the path when flushed or closed, so their content moves
+    # into memory of the volume. Without room for it nothing happens.
+    def unlink(& : ->) : Nil
       @lock.write do
+        io = @io
+        content = private_copy(io) unless io.nil? || io.is_a?(::File | ::VFS::MemoryHandle)
+        begin
+          yield
+        rescue ex
+          keep(0_u64)
+          raise ex
+        end
         @last_metadata = @last_metadata.copy_with(links: 0_u64)
         @path = nil
-        io = @io
-        next if io.nil? || io.is_a?(::File)
-        content = ::IO::Memory.new
-        io.seek(0)
-        ::IO.copy(io, content)
-        @io = content
+        @io = content if content
       end
+    end
+
+    private def private_copy(io : ::IO) : ::IO::Memory
+      size = size_of(io)
+      keep(size)
+      content = ::IO::Memory.new(size.to_i32)
+      io.seek(0)
+      ::IO.copy(io, content, size)
+      content
+    end
+
+    # Accounts for content that is in memory of the volume.
+    private def keep(size : UInt64) : Nil
+      @volume.keep(size, instead_of: @kept)
+      @kept = size
     end
 
     # Closes the handle around a rename. Whoever uses the file waits until
@@ -95,6 +118,7 @@ module Awsm::WASI::FS
         size = size_of(io)
         start = offset || size
         check_size(start, buffer.size)
+        keep(Math.max(size, start + buffer.size)) if io.is_a?(::IO::Memory) && @path.nil?
         truncate(io, start) if start > size
         io.seek(start.to_i64)
         io.write(buffer)
@@ -106,6 +130,7 @@ module Awsm::WASI::FS
     def size=(size : UInt64)
       check_size(size, 0)
       with_io do |io|
+        keep(size) if io.is_a?(::IO::Memory) && @path.nil?
         truncate(io, size)
         @dirty = true
       end

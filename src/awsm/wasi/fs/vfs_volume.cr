@@ -26,6 +26,7 @@ module Awsm::WASI::FS
       @provider = filesystem.provider
       @device = @@next_device.add(1_u64)
       @open_files = {} of String => VFSNode
+      @kept = Atomic(UInt64).new(0_u64)
       @lock = Sync::RWLock.new
     end
 
@@ -60,17 +61,28 @@ module Awsm::WASI::FS
       @open_files[path]?
     end
 
-    # Detaches an open file from a path that is about to disappear.
-    def forget(path : String) : Nil
-      @open_files.delete(path).try(&.unlink)
+    # Yields to remove the file at *path*. Whoever has it open keeps it.
+    def remove(path : String, & : ->) : Nil
+      node = @open_files[path]? || return yield
+      node.unlink { yield }
+      @open_files.delete(path)
+    end
+
+    # :nodoc:
+    # Accounts for memory with the content of a deleted file. All of them together
+    # may take as much as the largest file.
+    def keep(size : UInt64, instead_of before : UInt64) : Nil
+      used = @kept.add(size &- before) &+ size &- before
+      return if size <= before || used <= max_file_size
+      @kept.sub(size &- before)
+      raise SystemError.new(ErrorCode::NoSpace)
     end
 
     # Renames *from* to *to*, carrying open files at or below *from* along.
     def rename(from : String, to : String) : Nil
       moved = @open_files.select { |path, _| path == from || path.starts_with?("#{from}/") }
       while_closed(moved.values) do
-        @provider.rename(from, to)
-        forget(to)
+        remove(to) { @provider.rename(from, to) }
         moved.each do |path, node|
           @open_files.delete(path)
           renamed = to + path[from.size..]

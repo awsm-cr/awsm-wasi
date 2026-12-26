@@ -94,7 +94,7 @@ module Awsm::WASI::Preview1
   class DirectoryDescriptor < Descriptor
     getter directory : FS::Directory
     getter name : String?
-    @listing : Array(FS::Entry)?
+    @listing : FS::Listing?
 
     def initialize(@directory : FS::Directory, rights : Rights, inheriting : Rights, @name : String? = nil)
       super(rights & Rights::DIRECTORY, inheriting & (Rights::DIRECTORY | Rights::FILE))
@@ -110,17 +110,22 @@ module Awsm::WASI::Preview1
 
     # Entries including `.` and `..`. Cookie 0 takes a fresh snapshot and later
     # cookies index into it, so a listing in progress never skips or repeats.
-    def listing(cookie : UInt64) : Array(FS::Entry)
+    def listing(cookie : UInt64, listings : FS::Listings) : Array(FS::Entry)
       listing = @listing
-      return listing if listing && cookie != 0
+      return listing.entries if listing && cookie != 0
+      listing.try(&.close)
+      @listing = nil
       inode = @directory.stat.inode
-      @listing = [
+      entries = [
         FS::Entry.new(".", FS::FileType::Directory, inode),
         FS::Entry.new("..", FS::FileType::Directory, inode),
       ] + @directory.entries
+      @listing = listings.open(entries)
+      entries
     end
 
     def close : Nil
+      @listing.try(&.close)
       @directory.close
     end
   end
